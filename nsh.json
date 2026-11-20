@@ -1,8 +1,0 @@
-{
-  "name": "demo-nsh",
-  "id": "com.deo.demo.nsh",
-  "version": "1.0.0",
-  "build": 1,
-  "rust": ".",
-  "root": "App"
-}
