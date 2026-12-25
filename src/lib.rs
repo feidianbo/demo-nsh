@@ -28,7 +28,7 @@ mod theme;
 use nsh_base::{AlertDialogInput, AlertDialogOptions, alert_dialog, dialog};
 use nsh_core::{
     Bounds, Points,
-    platform::Locale,
+    platform::{Locale, Os},
     prelude::*,
     runtime::{UpdatePromptOptions, prompt_for_update},
     t,
@@ -971,7 +971,10 @@ fn settings_page(
                             .child(info_row(false, "settings.idiom", format!("{:?}", idiom())))
                             .child(info_row(false, "settings.version", app_version()))
                             // The web updates as it is deployed: nothing to check.
-                            .when(!cfg!(target_arch = "wasm32"), |v| v.child(update_row())),
+                            // Asked of the OS at run time, not `cfg!(wasm32)`:
+                            // `nsh run` builds the crate for wasm32 on every
+                            // desktop too, which would hide the row there.
+                            .when(os() != Os::Web, |v| v.child(update_row())),
                     )),
             ),
         )
