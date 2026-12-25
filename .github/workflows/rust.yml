@@ -1,22 +1,278 @@
-name: Rust
+name: Build & Package
+
+# 用 nsh 为各平台打包 demo-nsh（Rust 应用：nsh.json 里有 "root"）。
+# - push / PR 到 main：测试 + 打包，产物作为 Actions artifact 上传
+# - 推送 v* 标签：额外创建 GitHub Release，附上各平台安装包
+# - 也可以在 Actions 页面手动触发（workflow_dispatch）
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
+    tags: ["v*"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
+  APP_NAME: demo-nsh
+  # 与 Cargo.toml 里的 nsh-* 0.11 依赖保持一致
+  NSH_VERSION: "0.11"
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  build:
-
-    runs-on: ubuntu-latest
-
+  # ---------------------------------------------------------------- 测试
+  test:
+    name: Check & test
+    runs-on: ubuntu-24.04
     steps:
-    - uses: actions/checkout@v4
-    - name: Build
-      run: cargo build --verbose
-    - name: Run tests
-      run: cargo test --verbose
+      - uses: actions/checkout@v7
+
+      - name: Install GTK 4 / WebKitGTK dev packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev clang
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+
+      - run: nsh check
+      - run: nsh test
+
+  # ---------------------------------------------------------------- Android
+  android:
+    name: Package Android (.apk)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # 使用 runner 预装的 Android SDK / NDK，只补装 API 36 平台和构建工具
+      - name: Set up Android SDK & NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+          components: android
+
+      - name: nsh package --target android
+        env:
+          # 可选：配置这三个 secret 后用正式密钥签名，否则使用 debug key
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          NSH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          args=(--target android --build "${{ github.run_number }}")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" ]]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            args+=(--keystore "$RUNNER_TEMP/release.jks" --key-alias "$ANDROID_KEY_ALIAS")
+          fi
+          nsh package "${args[@]}"
+          mkdir -p dist
+          cp ".nsh/out/$APP_NAME.apk" "dist/$APP_NAME-android.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: dist/*
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------- macOS
+  macos:
+    name: Package macOS (universal .app)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+
+      # --sign - 为 ad hoc 签名；正式分发请换成 "Developer ID Application: …" 并公证
+      - name: nsh package --target macos
+        run: |
+          args=(--target macos --arch universal --sign - --build "${{ github.run_number }}")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
+          nsh package "${args[@]}"
+          mkdir -p dist
+          ditto -c -k --keepParent ".nsh/out/$APP_NAME.app" "dist/$APP_NAME-macos-universal.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------- Windows
+  windows:
+    name: Package Windows (.zip + setup.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      # 装了 Inno Setup 6，nsh package 才会额外生成 <Name>-setup.exe
+      - name: Install Inno Setup
+        run: |
+          if [[ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]]; then
+            choco install innosetup -y --no-progress
+          fi
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+
+      - name: nsh package --target windows
+        run: |
+          args=(--target windows --build "${{ github.run_number }}")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
+          nsh package "${args[@]}"
+          mkdir -p dist
+          cp ".nsh/out/$APP_NAME.zip" "dist/$APP_NAME-windows-x64.zip"
+          if [[ -f ".nsh/out/$APP_NAME-setup.exe" ]]; then
+            cp ".nsh/out/$APP_NAME-setup.exe" "dist/$APP_NAME-windows-x64-setup.exe"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------- Linux
+  linux:
+    name: Package Linux (.tar.gz)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install GTK 4 / WebKitGTK dev packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev clang
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+
+      - name: nsh package --target linux
+        run: |
+          args=(--target linux --build "${{ github.run_number }}")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
+          nsh package "${args[@]}"
+          mkdir -p dist
+          cp ".nsh/out/$APP_NAME.tar.gz" "dist/$APP_NAME-linux-x64.tar.gz"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: dist/*
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------- Web
+  web:
+    name: Package Web (static site)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      # wasm32 需要能编译到 WebAssembly 的 clang 和 llvm-ar
+      - name: Install clang / llvm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang llvm
+          echo "CC_wasm32_unknown_unknown=clang" >> "$GITHUB_ENV"
+          echo "AR_wasm32_unknown_unknown=llvm-ar" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+          components: web
+
+      - name: nsh package --target web
+        run: |
+          args=(--target web --build "${{ github.run_number }}")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
+          nsh package "${args[@]}"
+          mkdir -p dist
+          tar -czf "dist/$APP_NAME-web.tar.gz" -C .nsh/out "$APP_NAME"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: dist/*
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------- Release
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, android, macos, windows, linux, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*
+          generate_release_notes: true
