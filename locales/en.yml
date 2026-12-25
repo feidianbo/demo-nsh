@@ -81,3 +81,7 @@ settings:
   platform: Platform
   os: OS
   idiom: Idiom
+  version: Version
+  version_dev: Development build
+  updates: Software update
+  check_updates: Check for Updates

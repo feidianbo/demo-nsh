@@ -81,3 +81,7 @@ settings:
   platform: 平台
   os: 操作系统
   idiom: 设备类型
+  version: 版本
+  version_dev: 开发版本
+  updates: 软件更新
+  check_updates: 检查更新

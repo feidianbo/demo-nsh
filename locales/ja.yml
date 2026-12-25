@@ -81,3 +81,7 @@ settings:
   platform: プラットフォーム
   os: OS
   idiom: デバイスの種類
+  version: バージョン
+  version_dev: 開発ビルド
+  updates: ソフトウェア・アップデート
+  check_updates: アップデートを確認

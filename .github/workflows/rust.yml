@@ -2,8 +2,11 @@ name: Build & Package
 
 # 用 nsh 为各平台打包 demo-nsh（Rust 应用：nsh.json 里有 "root"）。
 # - push / PR 到 main：测试 + 打包，产物作为 Actions artifact 上传
-# - 推送 v* 标签：额外创建 GitHub Release，附上各平台安装包
+# - 推送 v* 标签：额外创建 GitHub Release，附上各平台安装包，
+#   以及应用更新用的压缩包和清单 latest.json（nsh.json 的 "updater"）
 # - 也可以在 Actions 页面手动触发（workflow_dispatch）
+#
+# 发布新版本：先把 nsh.json 的 "version" 改大（semver），再推送同名标签 v<version>。
 
 on:
   push:
@@ -37,6 +40,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+
+      # nsh update-manifest 从 nsh.json 读版本号，压缩包的版本号来自标签：两者必须一致
+      - name: Check tag matches nsh.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(jq -r .version nsh.json)
+          if [[ "${GITHUB_REF_NAME#v}" != "$version" ]]; then
+            echo "::error::标签 $GITHUB_REF_NAME 与 nsh.json 的 version ($version) 不一致"
+            exit 1
+          fi
 
       - name: Install GTK 4 / WebKitGTK dev packages
         run: |
@@ -109,6 +122,11 @@ jobs:
           nsh package "${args[@]}"
           mkdir -p dist
           cp ".nsh/out/$APP_NAME.apk" "dist/$APP_NAME-android.apk"
+          # 应用更新用的按 ABI 的 APK：<Name>-<version>-android-<arch>.apk
+          shopt -s nullglob
+          updates=(.nsh/out/"$APP_NAME"-[0-9]*-android-*.apk)
+          (( ${#updates[@]} )) || { echo "::error::没有生成更新用的 APK"; exit 1; }
+          cp "${updates[@]}" dist/
 
       - uses: actions/upload-artifact@v7
         with:
@@ -142,6 +160,20 @@ jobs:
           nsh package "${args[@]}"
           mkdir -p dist
           ditto -c -k --keepParent ".nsh/out/$APP_NAME.app" "dist/$APP_NAME-macos-universal.zip"
+          # 应用更新用的压缩包：<Name>-<version>-macos-<arch>.tar.gz（只有签了名的 .app 才会生成）。
+          # 通用包两种处理器都能运行，若以 universal 命名，就按 aarch64 和 x86_64 各放一份
+          shopt -s nullglob
+          updates=(.nsh/out/"$APP_NAME"-[0-9]*-macos-*.tar.gz)
+          (( ${#updates[@]} )) || { echo "::error::没有生成更新压缩包"; exit 1; }
+          for f in "${updates[@]}"; do
+            name=$(basename "$f")
+            if [[ "$name" == *-macos-universal.tar.gz ]]; then
+              cp "$f" "dist/${name%-universal.tar.gz}-aarch64.tar.gz"
+              cp "$f" "dist/${name%-universal.tar.gz}-x86_64.tar.gz"
+            else
+              cp "$f" dist/
+            fi
+          done
 
       - uses: actions/upload-artifact@v7
         with:
@@ -182,6 +214,11 @@ jobs:
           if [[ -f ".nsh/out/$APP_NAME-setup.exe" ]]; then
             cp ".nsh/out/$APP_NAME-setup.exe" "dist/$APP_NAME-windows-x64-setup.exe"
           fi
+          # 应用更新用的压缩包：<Name>-<version>-windows-<arch>.zip
+          shopt -s nullglob
+          updates=(.nsh/out/"$APP_NAME"-[0-9]*-windows-*.zip)
+          (( ${#updates[@]} )) || { echo "::error::没有生成更新压缩包"; exit 1; }
+          cp "${updates[@]}" dist/
 
       - uses: actions/upload-artifact@v7
         with:
@@ -217,6 +254,11 @@ jobs:
           nsh package "${args[@]}"
           mkdir -p dist
           cp ".nsh/out/$APP_NAME.tar.gz" "dist/$APP_NAME-linux-x64.tar.gz"
+          # 应用更新用的压缩包：<Name>-<version>-linux-<arch>.tar.gz
+          shopt -s nullglob
+          updates=(.nsh/out/"$APP_NAME"-[0-9]*-linux-*.tar.gz)
+          (( ${#updates[@]} )) || { echo "::error::没有生成更新压缩包"; exit 1; }
+          cp "${updates[@]}" dist/
 
       - uses: actions/upload-artifact@v7
         with:
@@ -275,10 +317,42 @@ jobs:
     permissions:
       contents: write
     steps:
+      # nsh update-manifest 从 nsh.json 读应用的 id 和版本
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
+
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: ${{ env.NSH_VERSION }}
+
+      # 应用更新的清单：已安装的应用读取最新 Release 的 latest.json。
+      # 压缩包地址指向本 Release 自己的 releases/download/<tag>，发布更新的版本后也不会失效。
+      # 配了 NSH_UPDATE_KEY（nsh keygen 生成的 .secret 文件内容）就签名，写出 latest.json.sig。
+      - name: nsh update-manifest
+        env:
+          NSH_UPDATE_KEY: ${{ secrets.NSH_UPDATE_KEY }}
+        run: |
+          shopt -s nullglob
+          archives=(dist/"$APP_NAME"-[0-9]*)
+          (( ${#archives[@]} )) || { echo "::error::没有找到更新压缩包"; exit 1; }
+          args=(--base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" --out dist)
+          if [[ -n "$NSH_UPDATE_KEY" ]]; then
+            printf '%s\n' "$NSH_UPDATE_KEY" > "$RUNNER_TEMP/update.secret"
+            args+=(--key "$RUNNER_TEMP/update.secret")
+          elif jq -e '.updater.publicKey' nsh.json > /dev/null; then
+            # 应用配了 publicKey 就会拒绝未签名的清单
+            echo "::error::nsh.json 配置了 updater.publicKey，但没有 NSH_UPDATE_KEY secret"
+            exit 1
+          else
+            echo "::warning::未配置 NSH_UPDATE_KEY，latest.json 不签名"
+          fi
+          nsh update-manifest "${archives[@]}" "${args[@]}"
+          rm -f "$RUNNER_TEMP/update.secret"
+          cat dist/latest.json
 
       - uses: softprops/action-gh-release@v3
         with:

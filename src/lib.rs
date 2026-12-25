@@ -26,7 +26,13 @@
 mod theme;
 
 use nsh_base::{AlertDialogInput, AlertDialogOptions, alert_dialog, dialog};
-use nsh_core::{Bounds, Points, platform::Locale, prelude::*, t};
+use nsh_core::{
+    Bounds, Points,
+    platform::Locale,
+    prelude::*,
+    runtime::{UpdatePromptOptions, prompt_for_update},
+    t,
+};
 use theme::{Finish, Finished, colors, motion, radius, tints};
 
 /// The app's UI set (`nsh.json` `"rust"`): what a TSX entry may import from
@@ -121,6 +127,13 @@ pub fn App() -> impl IntoElement {
     // Dock reopen with no visible window shows the hidden, borderless app
     // host: an empty window. Off the desktops this has no effect.
     nsh_core::element::desktop::set_quit_mode(nsh_core::desktop::QuitMode::LastWindowClosed);
+
+    // App updates (`nsh.json` `"updater"`: the latest GitHub Release's
+    // `latest.json`): check once, quietly, at startup. Nothing shows when the
+    // app is up to date, the check fails or the user skipped the version;
+    // otherwise NSH's own prompt asks. `nsh run`, `cargo run` and the web
+    // never find one.
+    spawn(prompt_for_update(UpdatePromptOptions::default().quiet(true)));
 
     // Window model v2 (nsh 0.11): the app host never shows, so a desktop app
     // declares its own window — with a title bar, resizable and movable.
@@ -955,7 +968,10 @@ fn settings_page(
                         rows()
                             .child(info_row(true, "settings.platform", platform_name()))
                             .child(info_row(false, "settings.os", os().name()))
-                            .child(info_row(false, "settings.idiom", format!("{:?}", idiom()))),
+                            .child(info_row(false, "settings.idiom", format!("{:?}", idiom())))
+                            .child(info_row(false, "settings.version", app_version()))
+                            // The web updates as it is deployed: nothing to check.
+                            .when(!cfg!(target_arch = "wasm32"), |v| v.child(update_row())),
                     )),
             ),
         )
@@ -1153,6 +1169,34 @@ fn toggle(on: Signal<bool>) -> impl IntoElement {
                 .finish_shadow(Finish::Knob)
                 .bind_translate_x(&at.interpolate(&[0.0, 1.0], &[0.0, g.travel()])),
         )
+}
+
+/// The version this build was packaged as (`nsh.json` `"version"`, or the
+/// tag CI packaged it for); a development run has none.
+fn app_version() -> String {
+    app_info()
+        .and_then(|info| info.version)
+        .unwrap_or_else(|| t!("settings.version_dev"))
+}
+
+/// "Check for Updates": NSH's update prompt, which here also says when the
+/// app is up to date or the check failed (the user asked).
+fn update_row() -> impl IntoElement {
+    row(false)
+        .justify_between()
+        .gap_4()
+        .child(
+            text(tr("settings.updates"))
+                .text_size(px(15.0))
+                .text_color(colors::TEXT),
+        )
+        .child(button(
+            "settings.check_updates",
+            ButtonVariant::Secondary,
+            || {
+                spawn(prompt_for_update(UpdatePromptOptions::default()));
+            },
+        ))
 }
 
 /// A row with a label (a key) on the left and a quieter value on the right.
