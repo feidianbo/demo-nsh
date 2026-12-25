@@ -115,18 +115,28 @@ pub fn App() -> impl IntoElement {
     // once here; the page a signal selects is rebuilt reactively below.
     let desktop = is_desktop();
 
-    let body = dynamic(move || match tab.get() {
-        1 => discover_page(selected, desktop).into_element(),
-        2 => dialog_page(answer, dialog_open, desktop).into_element(),
-        3 => settings_page(appearance, language, notifications, haptics, desktop).into_element(),
-        _ => home_page(count, desktop).into_element(),
-    });
+    // Window model v2 (nsh 0.11): the app host never shows, so a desktop app
+    // declares its own window — with a title bar, resizable and movable.
+    // Off the desktops `window()` shows its content in the app's one surface.
+    nsh_core::element::desktop::window()
+        .id("main")
+        .title("demo-nsh")
+        .default_size(size(px(900.0), px(640.0)))
+        .content(move || {
+            let body = dynamic(move || match tab.get() {
+                1 => discover_page(selected, desktop).into_element(),
+                2 => dialog_page(answer, dialog_open, desktop).into_element(),
+                3 => settings_page(appearance, language, notifications, haptics, desktop)
+                    .into_element(),
+                _ => home_page(count, desktop).into_element(),
+            });
 
-    if desktop {
-        desktop_shell(tab, body).into_element()
-    } else {
-        phone_shell(tab, body).into_element()
-    }
+            if desktop {
+                desktop_shell(tab, body).into_element()
+            } else {
+                phone_shell(tab, body).into_element()
+            }
+        })
 }
 
 // --- The two shells -------------------------------------------------------
