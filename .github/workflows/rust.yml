@@ -62,6 +62,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # 打包前 nsh 会在宿主（Linux）上编译 describe 程序，它依赖根 crate，
+      # 而根 crate 在 Linux 上依赖 nsh-platform-linux → gtk4 → glib-sys，所以也要 GTK 开发包
+      - name: Install GTK 4 / WebKitGTK dev packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev clang
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -224,11 +231,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # wasm32 需要能编译到 WebAssembly 的 clang 和 llvm-ar
-      - name: Install clang / llvm
+      # wasm32 需要能编译到 WebAssembly 的 clang 和 llvm-ar；
+      # GTK 开发包供宿主上的 describe 程序使用（原因同 Android job）
+      - name: Install clang / llvm / GTK 4 dev packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang llvm
+          sudo apt-get install -y --no-install-recommends clang llvm libgtk-4-dev libwebkitgtk-6.0-dev
           echo "CC_wasm32_unknown_unknown=clang" >> "$GITHUB_ENV"
           echo "AR_wasm32_unknown_unknown=llvm-ar" >> "$GITHUB_ENV"
 
