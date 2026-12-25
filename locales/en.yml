@@ -1,0 +1,83 @@
+# English. The fallback: a key missing in another language reads from here.
+# Read by rust-i18n (and nsh): the file's name is its language.
+
+nav:
+  home: Home
+  discover: Discover
+  dialog: Dialog
+  settings: Settings
+  pages: Pages
+
+home:
+  subtitle: One Rust UI that fits a phone and a desktop.
+  counter_title: Counter
+  counter_subtitle: "A signal: each tap redraws only the figure."
+  taps: Taps
+  reset: Reset
+  tap: Tap
+  screen_title: This screen
+  screen_subtitle: Where it runs, and the layout it chose.
+  running_on: Running on
+  layout: Layout
+  layout_desktop: Desktop sidebar
+  layout_phone: Phone tabs
+
+discover:
+  subtitle: Tap a row — the list is a native scroller.
+  topics_title: Topics
+  topics_subtitle: What NSH brings to one Rust UI.
+  reactive: Reactive components
+  native: Native backends
+  safe_area: Safe-area layouts
+  idioms: Platform idioms
+  tokens: Design tokens
+  tests: Headless tests
+
+dialog:
+  subtitle: The system's dialogs, and one in the app's look.
+  system_title: System dialogs
+  system_subtitle: Drawn by the platform; the app awaits the answer.
+  alert: Alert
+  action_sheet: Action sheet
+  rename: Rename
+  cancel: Cancel
+  discard_title: Discard changes?
+  discard_message: Your edits will be lost.
+  keep_editing: Keep editing
+  discard: Discard
+  share: Share
+  copy_link: Copy link
+  mail: Mail
+  rename_default: Trip
+  rename_placeholder: Name
+  custom_title: Custom dialog
+  custom_subtitle: A card over a dimmed page, in the app's own look.
+  open: Open dialog
+  publish_title: Publish the draft?
+  publish_message: "This dialog is the app's own view: a card over a dimmed page, closed by its buttons, the page around it or Escape."
+  not_now: Not now
+  publish: Publish
+  answer_title: Answer
+  answer_subtitle: What the last dialog closed with.
+  last_answer: Last answer
+  none_yet: None yet
+
+settings:
+  subtitle: Changes apply live, in the system's own colours.
+  appearance_title: Appearance
+  appearance_subtitle: Follow the system, or keep one look.
+  system: System
+  light: Light
+  dark: Dark
+  language_title: Language
+  language_subtitle: Follow the system, or choose one; the text changes in place.
+  follow_system: Follow the system
+  feedback_title: Feedback
+  feedback_subtitle: How the app gets your attention.
+  notifications: Notifications
+  haptics: Haptics
+  about_title: About
+  about_subtitle: The platform this build runs on.
+  platform: Platform
+  os: OS
+  idiom: Idiom

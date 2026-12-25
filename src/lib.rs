@@ -17,7 +17,8 @@
 //! NSH's gallery ([`theme`]): flat cards holding a sunk well, clear and green
 //! pill buttons, a springing switch and a segmented control.
 //!
-//! Its text is in English, Simplified Chinese and Japanese (`locales/app.yml`):
+//! Its text is in English, Simplified Chinese and Japanese (`locales/`, a file
+//! per language):
 //! every label is a key that [`t!`] reads in the language the app shows, the
 //! user's own unless Settings picks one ([`set_locale`]). A text reads its key
 //! in a closure ([`tr`]), so a new language changes it in place.
@@ -38,7 +39,7 @@ fn native(registry: &mut Registry) {
 /// A destination in the navigation: an icon, a title and the page it opens.
 struct Destination {
     icon: &'static str,
-    /// The key of its title (`locales/app.yml`).
+    /// The key of its title (`locales/<language>.yml`).
     title: &'static str,
 }
 
@@ -80,7 +81,7 @@ const APPEARANCES: [(&str, Appearance); 3] = [
 ];
 
 /// The choices of the language list: the system's (`None`), then each
-/// language of `locales/app.yml`, named in itself, as a language list
+/// language in `locales/`, named in itself, as a language list
 /// names them, so one can find it whatever the language shown.
 const LANGUAGES: [(Option<&str>, &str); 4] = [
     (None, ""),

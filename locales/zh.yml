@@ -1,0 +1,83 @@
+# Simplified Chinese (简体中文). A device's `zh-Hans-CN` and `zh-CN` both fall back to it.
+# Read by rust-i18n (and nsh): the file's name is its language.
+
+nav:
+  home: 首页
+  discover: 发现
+  dialog: 对话框
+  settings: 设置
+  pages: 页面
+
+home:
+  subtitle: 一套 Rust 界面，同时适配手机和桌面。
+  counter_title: 计数器
+  counter_subtitle: 一个信号：每次点按只重绘数字。
+  taps: 点按次数
+  reset: 重置
+  tap: 点按
+  screen_title: 当前屏幕
+  screen_subtitle: 运行在哪里，选用了哪种布局。
+  running_on: 运行平台
+  layout: 布局
+  layout_desktop: 桌面侧边栏
+  layout_phone: 手机标签栏
+
+discover:
+  subtitle: 点一行试试——列表是原生滚动视图。
+  topics_title: 主题
+  topics_subtitle: NSH 为一套 Rust 界面带来的能力。
+  reactive: 响应式组件
+  native: 原生后端
+  safe_area: 安全区域布局
+  idioms: 平台交互习惯
+  tokens: 设计令牌
+  tests: 无头测试
+
+dialog:
+  subtitle: 系统对话框，以及一个应用自绘的对话框。
+  system_title: 系统对话框
+  system_subtitle: 由平台绘制，应用等待用户的选择。
+  alert: 警告框
+  action_sheet: 操作菜单
+  rename: 重命名
+  cancel: 取消
+  discard_title: 放弃更改？
+  discard_message: 你的编辑内容将会丢失。
+  keep_editing: 继续编辑
+  discard: 放弃
+  share: 分享
+  copy_link: 复制链接
+  mail: 邮件
+  rename_default: 旅行
+  rename_placeholder: 名称
+  custom_title: 自绘对话框
+  custom_subtitle: 盖在变暗页面上的一张卡片，用应用自己的样式。
+  open: 打开对话框
+  publish_title: 发布这份草稿？
+  publish_message: 这个对话框是应用自己的视图：一张盖在变暗页面上的卡片，点按钮、点周围的页面或按 Esc 都能关掉它。
+  not_now: 以后再说
+  publish: 发布
+  answer_title: 结果
+  answer_subtitle: 上一个对话框是怎么关掉的。
+  last_answer: 上次结果
+  none_yet: 暂无
+
+settings:
+  subtitle: 更改即时生效，使用系统自己的配色。
+  appearance_title: 外观
+  appearance_subtitle: 跟随系统，或固定一种外观。
+  system: 系统
+  light: 浅色
+  dark: 深色
+  language_title: 语言
+  language_subtitle: 跟随系统，或指定一种语言；文字就地切换。
+  follow_system: 跟随系统
+  feedback_title: 反馈
+  feedback_subtitle: 应用用什么方式提醒你。
+  notifications: 通知
+  haptics: 触感反馈
+  about_title: 关于
+  about_subtitle: 这个版本运行的平台。
+  platform: 平台
+  os: 操作系统
+  idiom: 设备类型

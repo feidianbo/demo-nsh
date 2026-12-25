@@ -1,0 +1,83 @@
+# Japanese (日本語).
+# Read by rust-i18n (and nsh): the file's name is its language.
+
+nav:
+  home: ホーム
+  discover: 見つける
+  dialog: ダイアログ
+  settings: 設定
+  pages: ページ
+
+home:
+  subtitle: 1 つの Rust UI で、スマートフォンにもデスクトップにも。
+  counter_title: カウンター
+  counter_subtitle: シグナル 1 つ：タップのたびに数字だけを描き直します。
+  taps: タップ数
+  reset: リセット
+  tap: タップ
+  screen_title: この画面
+  screen_subtitle: 動作している環境と、選ばれたレイアウト。
+  running_on: 実行環境
+  layout: レイアウト
+  layout_desktop: デスクトップのサイドバー
+  layout_phone: スマートフォンのタブ
+
+discover:
+  subtitle: 行をタップしてください。リストはネイティブのスクロールビューです。
+  topics_title: トピック
+  topics_subtitle: NSH が 1 つの Rust UI にもたらすもの。
+  reactive: リアクティブなコンポーネント
+  native: ネイティブのバックエンド
+  safe_area: セーフエリアのレイアウト
+  idioms: プラットフォームの作法
+  tokens: デザイントークン
+  tests: ヘッドレステスト
+
+dialog:
+  subtitle: システムのダイアログと、アプリ独自の見た目のダイアログ。
+  system_title: システムのダイアログ
+  system_subtitle: プラットフォームが描き、アプリは応答を待ちます。
+  alert: アラート
+  action_sheet: アクションシート
+  rename: 名前を変更
+  cancel: キャンセル
+  discard_title: 変更を破棄しますか？
+  discard_message: 編集した内容は失われます。
+  keep_editing: 編集を続ける
+  discard: 破棄
+  share: 共有
+  copy_link: リンクをコピー
+  mail: メール
+  rename_default: 旅行
+  rename_placeholder: 名前
+  custom_title: カスタムダイアログ
+  custom_subtitle: 暗くしたページに重ねたカード。アプリ独自の見た目です。
+  open: ダイアログを開く
+  publish_title: 下書きを公開しますか？
+  publish_message: このダイアログはアプリ独自のビューです。暗くしたページに重ねたカードで、ボタン、周りのページ、Esc キーのどれでも閉じられます。
+  not_now: 今はしない
+  publish: 公開
+  answer_title: 応答
+  answer_subtitle: 最後のダイアログが閉じたときの応答。
+  last_answer: 最後の応答
+  none_yet: まだありません
+
+settings:
+  subtitle: 変更はすぐに反映され、システムの配色で表示されます。
+  appearance_title: 外観
+  appearance_subtitle: システムに合わせるか、1 つの見た目に固定します。
+  system: システム
+  light: ライト
+  dark: ダーク
+  language_title: 言語
+  language_subtitle: システムに合わせるか、言語を選びます。文字はその場で切り替わります。
+  follow_system: システムに合わせる
+  feedback_title: フィードバック
+  feedback_subtitle: アプリがあなたに知らせる方法。
+  notifications: 通知
+  haptics: 触覚フィードバック
+  about_title: 情報
+  about_subtitle: このビルドが動作しているプラットフォーム。
+  platform: プラットフォーム
+  os: OS
+  idiom: デバイスの種類
