@@ -1,0 +1,301 @@
+# The app's text in each of its languages (rust-i18n's `_version: 2`: one file,
+# every language under each key). `t!("nav.home")` in `src/lib.rs` reads it in
+# the language the app shows; a key missing in a language falls back to English.
+#
+# `zh` is Simplified Chinese: a device's `zh-Hans-CN` and `zh-CN` both fall back
+# to it.
+_version: 2
+
+nav:
+  home:
+    en: Home
+    zh: 首页
+    ja: ホーム
+  discover:
+    en: Discover
+    zh: 发现
+    ja: 見つける
+  dialog:
+    en: Dialog
+    zh: 对话框
+    ja: ダイアログ
+  settings:
+    en: Settings
+    zh: 设置
+    ja: 設定
+  pages:
+    en: Pages
+    zh: 页面
+    ja: ページ
+
+home:
+  subtitle:
+    en: One Rust UI that fits a phone and a desktop.
+    zh: 一套 Rust 界面，同时适配手机和桌面。
+    ja: 1 つの Rust UI で、スマートフォンにもデスクトップにも。
+  counter_title:
+    en: Counter
+    zh: 计数器
+    ja: カウンター
+  counter_subtitle:
+    en: "A signal: each tap redraws only the figure."
+    zh: 一个信号：每次点按只重绘数字。
+    ja: シグナル 1 つ：タップのたびに数字だけを描き直します。
+  taps:
+    en: Taps
+    zh: 点按次数
+    ja: タップ数
+  reset:
+    en: Reset
+    zh: 重置
+    ja: リセット
+  tap:
+    en: Tap
+    zh: 点按
+    ja: タップ
+  screen_title:
+    en: This screen
+    zh: 当前屏幕
+    ja: この画面
+  screen_subtitle:
+    en: Where it runs, and the layout it chose.
+    zh: 运行在哪里，选用了哪种布局。
+    ja: 動作している環境と、選ばれたレイアウト。
+  running_on:
+    en: Running on
+    zh: 运行平台
+    ja: 実行環境
+  layout:
+    en: Layout
+    zh: 布局
+    ja: レイアウト
+  layout_desktop:
+    en: Desktop sidebar
+    zh: 桌面侧边栏
+    ja: デスクトップのサイドバー
+  layout_phone:
+    en: Phone tabs
+    zh: 手机标签栏
+    ja: スマートフォンのタブ
+
+discover:
+  subtitle:
+    en: Tap a row — the list is a native scroller.
+    zh: 点一行试试——列表是原生滚动视图。
+    ja: 行をタップしてください。リストはネイティブのスクロールビューです。
+  topics_title:
+    en: Topics
+    zh: 主题
+    ja: トピック
+  topics_subtitle:
+    en: What NSH brings to one Rust UI.
+    zh: NSH 为一套 Rust 界面带来的能力。
+    ja: NSH が 1 つの Rust UI にもたらすもの。
+  reactive:
+    en: Reactive components
+    zh: 响应式组件
+    ja: リアクティブなコンポーネント
+  native:
+    en: Native backends
+    zh: 原生后端
+    ja: ネイティブのバックエンド
+  safe_area:
+    en: Safe-area layouts
+    zh: 安全区域布局
+    ja: セーフエリアのレイアウト
+  idioms:
+    en: Platform idioms
+    zh: 平台交互习惯
+    ja: プラットフォームの作法
+  tokens:
+    en: Design tokens
+    zh: 设计令牌
+    ja: デザイントークン
+  tests:
+    en: Headless tests
+    zh: 无头测试
+    ja: ヘッドレステスト
+
+dialog:
+  subtitle:
+    en: The system's dialogs, and one in the app's look.
+    zh: 系统对话框，以及一个应用自绘的对话框。
+    ja: システムのダイアログと、アプリ独自の見た目のダイアログ。
+  system_title:
+    en: System dialogs
+    zh: 系统对话框
+    ja: システムのダイアログ
+  system_subtitle:
+    en: Drawn by the platform; the app awaits the answer.
+    zh: 由平台绘制，应用等待用户的选择。
+    ja: プラットフォームが描き、アプリは応答を待ちます。
+  alert:
+    en: Alert
+    zh: 警告框
+    ja: アラート
+  action_sheet:
+    en: Action sheet
+    zh: 操作菜单
+    ja: アクションシート
+  rename:
+    en: Rename
+    zh: 重命名
+    ja: 名前を変更
+  cancel:
+    en: Cancel
+    zh: 取消
+    ja: キャンセル
+  discard_title:
+    en: Discard changes?
+    zh: 放弃更改？
+    ja: 変更を破棄しますか？
+  discard_message:
+    en: Your edits will be lost.
+    zh: 你的编辑内容将会丢失。
+    ja: 編集した内容は失われます。
+  keep_editing:
+    en: Keep editing
+    zh: 继续编辑
+    ja: 編集を続ける
+  discard:
+    en: Discard
+    zh: 放弃
+    ja: 破棄
+  share:
+    en: Share
+    zh: 分享
+    ja: 共有
+  copy_link:
+    en: Copy link
+    zh: 复制链接
+    ja: リンクをコピー
+  mail:
+    en: Mail
+    zh: 邮件
+    ja: メール
+  rename_default:
+    en: Trip
+    zh: 旅行
+    ja: 旅行
+  rename_placeholder:
+    en: Name
+    zh: 名称
+    ja: 名前
+  custom_title:
+    en: Custom dialog
+    zh: 自绘对话框
+    ja: カスタムダイアログ
+  custom_subtitle:
+    en: A card over a dimmed page, in the app's own look.
+    zh: 盖在变暗页面上的一张卡片，用应用自己的样式。
+    ja: 暗くしたページに重ねたカード。アプリ独自の見た目です。
+  open:
+    en: Open dialog
+    zh: 打开对话框
+    ja: ダイアログを開く
+  publish_title:
+    en: Publish the draft?
+    zh: 发布这份草稿？
+    ja: 下書きを公開しますか？
+  publish_message:
+    en: "This dialog is the app's own view: a card over a dimmed page, closed by its buttons, the page around it or Escape."
+    zh: 这个对话框是应用自己的视图：一张盖在变暗页面上的卡片，点按钮、点周围的页面或按 Esc 都能关掉它。
+    ja: このダイアログはアプリ独自のビューです。暗くしたページに重ねたカードで、ボタン、周りのページ、Esc キーのどれでも閉じられます。
+  not_now:
+    en: Not now
+    zh: 以后再说
+    ja: 今はしない
+  publish:
+    en: Publish
+    zh: 发布
+    ja: 公開
+  answer_title:
+    en: Answer
+    zh: 结果
+    ja: 応答
+  answer_subtitle:
+    en: What the last dialog closed with.
+    zh: 上一个对话框是怎么关掉的。
+    ja: 最後のダイアログが閉じたときの応答。
+  last_answer:
+    en: Last answer
+    zh: 上次结果
+    ja: 最後の応答
+  none_yet:
+    en: None yet
+    zh: 暂无
+    ja: まだありません
+
+settings:
+  subtitle:
+    en: Changes apply live, in the system's own colours.
+    zh: 更改即时生效，使用系统自己的配色。
+    ja: 変更はすぐに反映され、システムの配色で表示されます。
+  appearance_title:
+    en: Appearance
+    zh: 外观
+    ja: 外観
+  appearance_subtitle:
+    en: Follow the system, or keep one look.
+    zh: 跟随系统，或固定一种外观。
+    ja: システムに合わせるか、1 つの見た目に固定します。
+  system:
+    en: System
+    zh: 系统
+    ja: システム
+  light:
+    en: Light
+    zh: 浅色
+    ja: ライト
+  dark:
+    en: Dark
+    zh: 深色
+    ja: ダーク
+  language_title:
+    en: Language
+    zh: 语言
+    ja: 言語
+  language_subtitle:
+    en: Follow the system, or choose one; the text changes in place.
+    zh: 跟随系统，或指定一种语言；文字就地切换。
+    ja: システムに合わせるか、言語を選びます。文字はその場で切り替わります。
+  follow_system:
+    en: Follow the system
+    zh: 跟随系统
+    ja: システムに合わせる
+  feedback_title:
+    en: Feedback
+    zh: 反馈
+    ja: フィードバック
+  feedback_subtitle:
+    en: How the app gets your attention.
+    zh: 应用用什么方式提醒你。
+    ja: アプリがあなたに知らせる方法。
+  notifications:
+    en: Notifications
+    zh: 通知
+    ja: 通知
+  haptics:
+    en: Haptics
+    zh: 触感反馈
+    ja: 触覚フィードバック
+  about_title:
+    en: About
+    zh: 关于
+    ja: 情報
+  about_subtitle:
+    en: The platform this build runs on.
+    zh: 这个版本运行的平台。
+    ja: このビルドが動作しているプラットフォーム。
+  platform:
+    en: Platform
+    zh: 平台
+    ja: プラットフォーム
+  os:
+    en: OS
+    zh: 操作系统
+    ja: OS
+  idiom:
+    en: Idiom
+    zh: 设备类型
+    ja: デバイスの種類

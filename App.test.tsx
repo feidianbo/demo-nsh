@@ -43,6 +43,52 @@ test("phone: choosing a row highlights it", async () => {
   expect(app.texts()).toContain("✓");
 });
 
+test("phone: the dialog page shows what each dialog closed with", async () => {
+  const app = await open(".");
+
+  await app.press("Dialog");
+  expect(app.texts()).toContain("None yet");
+
+  // A system alert: the test answers it as the user would.
+  app.onDialog((dialog) => (dialog.title === "Discard changes?" ? "Discard" : null));
+  await app.press("Alert");
+  await app.waitFor("discard");
+
+  // The app's own dialog: a card with its buttons, gone once one is pressed.
+  await app.press("Open dialog");
+  await app.waitFor("Publish the draft?");
+  await app.press("Publish");
+  await app.waitFor("publish");
+  expect(app.shows("Publish the draft?")).toBe(false);
+});
+
+test("phone: the app shows in the device's language", async () => {
+  // iOS names Simplified Chinese `zh-Hans-CN`: it falls back to `zh`.
+  const app = await open(".", { locale: "zh-Hans-CN" });
+
+  expect(app.texts()).toContain("首页");
+  expect(app.texts()).toContain("一套 Rust 界面，同时适配手机和桌面。");
+
+  await app.press("设置");
+  expect(app.texts()).toContain("外观");
+});
+
+test("phone: Settings switches the language in place", async () => {
+  const app = await open(".");
+
+  await app.press("Settings");
+  // Each language is named in itself, whatever the language shown.
+  await app.press("日本語");
+  await app.waitFor("言語");
+  expect(app.texts()).toContain("設定");
+  expect(app.texts()).toContain("ホーム");
+
+  // Following the system again brings back the device's English.
+  await app.press("システムに合わせる");
+  await app.waitFor("Language");
+  expect(app.texts()).toContain("Home");
+});
+
 test("desktop: a sidebar and a header replace the tab bar", async () => {
   const app = await open(".", { platform: "macos" });
 

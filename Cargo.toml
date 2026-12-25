@@ -11,6 +11,11 @@ nsh-core = "0.11"
 nsh-base = "0.11"
 env_logger = "0.11"
 
+# `build.rs`: `locales/` as JSON for `cargo run`.
+[build-dependencies]
+rust-i18n-support = { version = "4.2", features = ["codegen"] }
+serde_json = "1"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 nsh-platform-linux = { version = "0.11", default-features = false, features = ["shader", "editor", "emoji-picker", "highlight", "math", "plot", "rich-editor", "term", "websocket", "updater", "svg", "net", "sound"] }
 

@@ -15,7 +15,11 @@ fn main() -> impl std::process::Termination {
     platform::run_app(
         // The bin target of this package sees only its own lib crate, whose
         // name is the package name with dashes turned into underscores.
-        platform::AppSource::Rust(platform::Root::of::<demo_nsh::App>()),
+        platform::AppSource::Rust(
+            platform::Root::of::<demo_nsh::App>()
+                // `locales/`, as `build.rs` wrote it: what `t!` reads.
+                .translations_json(include_str!(concat!(env!("OUT_DIR"), "/translations.json"))),
+        ),
         platform::AppOptions {
             title: "demo-nsh".to_owned(),
             #[cfg(any(target_os = "linux", target_os = "windows"))]

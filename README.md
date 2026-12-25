@@ -65,6 +65,21 @@ segment that recolours the whole app between light and dark, in the system's own
 the bottom tab bar and the counter, and the last test opens the *same* root with `{ platform: "macos" }` to drive the
 sidebar — proving the two idioms share one UI.
 
+## Languages
+
+The app's text is in English, Simplified Chinese and Japanese, in one file, `locales/app.yml` (rust-i18n's
+`_version: 2`: each key lists its text per language). `src/lib.rs` names every label by its key, and `t!` reads it in
+the language the app shows: the first of the user's languages the file has, else English. Settings › Language picks
+one instead (`set_locale`) or follows the system again; the text changes in place, without a restart.
+
+- `zh` is Simplified Chinese: a device's `zh-Hans-CN` and `zh-CN` both fall back to it.
+- A key missing in a language falls back to English. A key no language has shows as `<locale>.<key>`, and a
+  development build logs it.
+- To add a language, give each key a line for it and add it to `LANGUAGES` in `src/lib.rs`, named in itself.
+
+`nsh run`, `nsh test` and `nsh package` read `locales/` themselves. `cargo run` takes it from `build.rs`, which compiles
+it to JSON for `src/main.rs`.
+
 ## Adding a TSX entry
 
 TSX screens can use the Rust components and modules, with hot reloading for the TSX. The crate's set,

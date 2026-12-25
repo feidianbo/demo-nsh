@@ -673,6 +673,8 @@ dependencies = [
  "nsh-platform-linux",
  "nsh-platform-macos",
  "nsh-platform-windows",
+ "rust-i18n-support",
+ "serde_json",
 ]
 
 [[package]]
