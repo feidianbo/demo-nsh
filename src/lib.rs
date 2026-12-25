@@ -115,6 +115,12 @@ pub fn App() -> impl IntoElement {
     // once here; the page a signal selects is rebuilt reactively below.
     let desktop = is_desktop();
 
+    // Closing the window quits the app on every desktop. With the default
+    // (`QuitMode::Platform`) macOS keeps the app running in the Dock, and a
+    // Dock reopen with no visible window shows the hidden, borderless app
+    // host: an empty window. Off the desktops this has no effect.
+    nsh_core::element::desktop::set_quit_mode(nsh_core::desktop::QuitMode::LastWindowClosed);
+
     // Window model v2 (nsh 0.11): the app host never shows, so a desktop app
     // declares its own window — with a title bar, resizable and movable.
     // Off the desktops `window()` shows its content in the app's one surface.
