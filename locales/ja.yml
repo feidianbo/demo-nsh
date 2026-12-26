@@ -37,6 +37,7 @@ home:
   format_web: 静的サイト
   changes_title: 最近の更新
   changes_subtitle: 各リリースの変更点。
+  change_1011: 更新の確認・ダウンロード・インストールを文字で表示
   change_1010: スマートフォンの更新通知をアプリ独自のダイアログに
   change_109: 最近の更新に 1.0.7 以降の版を追加
   change_108: ビルドを nsh 0.11.0 に固定
@@ -112,6 +113,11 @@ settings:
 
 update:
   checking: 確認中…
+  checking_title: アップデートを確認中…
+  checking_message: 最新バージョンの情報を取得しています。しばらくお待ちください。
+  downloading: ダウンロード中…
+  downloading_percent: "ダウンロード中… %{percent}%"
+  installing: インストール中…
   ok: OK
   up_to_date_title: 最新の状態です
   up_to_date_message: "%{name} %{version} は現在の最新バージョンです。"
@@ -127,9 +133,12 @@ update:
   install: アップデートをインストール
   download: ダウンロード
   downloading_title: アップデートをダウンロード中…
+  downloading_message: "%{name} %{version} をダウンロードしています。完了するまでアプリを閉じないでください。"
   progress: "%{received} / %{total}"
   installing_title: アップデートをインストール中…
   installing_message: 完了するとアプリが再起動します。
   install_failed_title: アップデートに失敗しました
   browser_message: 「ダウンロード」を押すとブラウザでインストールパッケージをダウンロードします。完了したら開いてインストールしてください。
   open_failed: ダウンロードリンクを開けませんでした。しばらくしてからもう一度お試しください。
+  browser_downloading_title: "%{version} をダウンロード中"
+  browser_downloading_message: インストールパッケージをブラウザでダウンロードしています。進行状況はブラウザまたは通知バーで確認できます。完了したらパッケージを開いてインストールしてください。

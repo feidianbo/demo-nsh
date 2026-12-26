@@ -709,7 +709,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 8] = [
+const CHANGES: [(&str, &str); 9] = [
+    ("1.0.11", "home.change_1011"),
     ("1.0.10", "home.change_1010"),
     ("1.0.9", "home.change_109"),
     ("1.0.8", "home.change_108"),
@@ -1330,9 +1331,11 @@ fn app_version() -> String {
 }
 
 /// "Check for Updates": the app's own check, whose every outcome shows in
-/// [`update_dialog`]. While it runs the button says so and is inert.
+/// [`update_dialog`]. While it checks, downloads or installs, a quiet text
+/// in the button's place says which (as tall as the button, so the row
+/// keeps its height).
 fn update_row(updates: Updates) -> impl IntoElement {
-    let checking = move || updates.stage.get() == UpdateStage::Checking;
+    let height = if is_desktop() { 32.0 } else { TOUCH_TARGET };
     row(false)
         .justify_between()
         .gap_4()
@@ -1341,18 +1344,39 @@ fn update_row(updates: Updates) -> impl IntoElement {
                 .text_size(px(15.0))
                 .text_color(colors::TEXT),
         )
-        .child(button_with(
-            move || {
-                if checking() {
-                    t!("update.checking")
-                } else {
-                    t!("settings.check_updates")
-                }
-            },
-            ButtonVariant::Secondary,
-            move || updates.busy(),
-            move || check_for_updates(updates),
-        ))
+        .child(dynamic(move || {
+            if !updates.busy() {
+                return button_with(
+                    tr("settings.check_updates"),
+                    ButtonVariant::Secondary,
+                    || false,
+                    move || check_for_updates(updates),
+                )
+                .into_element();
+            }
+            let status = move || match updates.stage.get() {
+                UpdateStage::Checking => t!("update.checking"),
+                UpdateStage::Downloading(received, total) => match percent(received, total) {
+                    Some(percent) => {
+                        t!("update.downloading_percent", percent = format!("{percent:.0}"))
+                    }
+                    None => t!("update.downloading"),
+                },
+                UpdateStage::Installing => t!("update.installing"),
+                _ => String::new(),
+            };
+            view()
+                .h(px(height))
+                .flex_row()
+                .items_center()
+                .child(
+                    text(status)
+                        .text_size(px(15.0))
+                        .tabular_nums()
+                        .text_color(colors::MUTED),
+                )
+                .into_element()
+        }))
 }
 
 // --- App updates -----------------------------------------------------------
@@ -1473,6 +1497,9 @@ enum UpdateStage {
     Available,
     /// Downloading it: the bytes received and the total, when known.
     Downloading(u64, Option<u64>),
+    /// The browser downloads its package (the phones): the version given.
+    /// The app cannot follow that download; the dialog says where to.
+    BrowserDownload(String),
     /// Installing it; the app restarts into it.
     Installing,
     /// Downloading or installing failed: why.
@@ -1525,9 +1552,26 @@ impl Updates {
         )
     }
 
+    /// Whether the dialog may close now: at any stage but a download or an
+    /// install the app runs. Closing it while it checks drops the check.
+    fn closable(&self) -> bool {
+        !matches!(
+            self.stage.get(),
+            UpdateStage::Downloading(..) | UpdateStage::Installing
+        )
+    }
+
     /// Closes the dialog.
     fn close(&self) {
         self.stage.set(UpdateStage::Idle);
+    }
+
+    /// Shows the outcome of a check (`stage`), unless the user closed the
+    /// dialog while it ran.
+    fn settle(&self, stage: UpdateStage) {
+        if self.stage.get() == UpdateStage::Checking {
+            self.stage.set(stage);
+        }
     }
 }
 
@@ -1547,23 +1591,23 @@ fn check_for_updates(updates: Updates) {
         let current = info.and_then(|info| info.version).unwrap_or_default();
         let latest = match latest {
             _ if development => {
-                updates
-                    .stage
-                    .set(UpdateStage::Development(latest.ok().map(|r| r.version)));
+                updates.settle(UpdateStage::Development(latest.ok().map(|r| r.version)));
                 return;
             }
             Ok(latest) => latest,
             Err(error) => {
-                updates.stage.set(UpdateStage::CheckFailed(error));
+                updates.settle(UpdateStage::CheckFailed(error));
                 return;
             }
         };
         if !is_newer(&latest.version, &current) {
-            updates.stage.set(UpdateStage::UpToDate(current));
+            updates.settle(UpdateStage::UpToDate(current));
             return;
         }
         if asks_itself() {
-            updates.offer(latest.offer(current));
+            if updates.stage.get() == UpdateStage::Checking {
+                updates.offer(latest.offer(current));
+            }
             return;
         }
         prompt_for_update(UpdatePromptOptions::default().locale(locale().to_string())).await;
@@ -1672,8 +1716,10 @@ fn install_update(updates: Updates) {
         return;
     };
     let prompt = match offer {
-        Offer::Release { url, .. } => {
-            updates.close();
+        Offer::Release { url, version, .. } => {
+            // The browser takes the download over; the dialog says so, and
+            // where to follow it.
+            updates.stage.set(UpdateStage::BrowserDownload(version));
             spawn(async move {
                 if !open_url(url).await {
                     updates
@@ -1714,17 +1760,23 @@ fn megabytes(bytes: u64) -> String {
     format!("{:.1} MB", bytes as f64 / 1_000_000.0)
 }
 
+/// How much of a download arrived, in percent, when its size is known.
+fn percent(received: u64, total: Option<u64>) -> Option<f32> {
+    total
+        .filter(|total| *total > 0)
+        .map(|total| (received as f32 / total as f32 * 100.0).min(100.0))
+}
+
 /// The app's update dialog, in the look of [`custom_dialog`]: a card on the
-/// scrim with what the check found and what one can do about it. A press on
-/// the scrim, Escape or the back button closes it, but not while the update
-/// downloads or installs.
+/// scrim with what the check found and what one can do about it. It opens
+/// as the user's check starts, so checking and downloading each show. A
+/// press on the scrim, Escape or the back button closes it, but not while
+/// the update downloads or installs.
 fn update_dialog(updates: Updates) -> impl IntoElement {
     let stage = updates.stage;
-    let open = move || {
-        !matches!(stage.get(), UpdateStage::Idle | UpdateStage::Checking)
-    };
+    let open = move || stage.get() != UpdateStage::Idle;
     let cancel = move || {
-        if !updates.busy() {
+        if updates.closable() {
             updates.close();
         }
     };
@@ -1793,8 +1845,25 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
             }))
             .into_element()
     };
+    // A bar filled to `value` percent; without one, it runs to and fro.
+    let bar = |value: Option<f32>| {
+        progress()
+            .value(value.unwrap_or(0.0))
+            .indeterminate(value.is_none())
+            .track_style(|s| s.h(px(6.0)).rounded_full().overflow_hidden().bg(colors::TRACK))
+            .indicator_style(move |s| match value {
+                Some(_) => s.h_full().rounded_full().bg(colors::ACCENT_FILL),
+                None => s.h_full().rounded_full().w(px(0.0)),
+            })
+            .into_element()
+    };
     match updates.stage.get() {
-        UpdateStage::Idle | UpdateStage::Checking => Vec::new(),
+        UpdateStage::Idle => Vec::new(),
+        UpdateStage::Checking => vec![
+            title(t!("update.checking_title")),
+            message(t!("update.checking_message")),
+            bar(None),
+        ],
         UpdateStage::UpToDate(version) => vec![
             title(t!("update.up_to_date_title")),
             message(t!("update.up_to_date_message", name = app_name(), version = version)),
@@ -1881,9 +1950,6 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
             body
         }
         UpdateStage::Downloading(received, total) => {
-            let value = total
-                .filter(|total| *total > 0)
-                .map(|total| received as f32 / total as f32 * 100.0);
             let label = match total {
                 Some(total) => t!(
                     "update.progress",
@@ -1892,17 +1958,15 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
                 ),
                 None => megabytes(received),
             };
+            let (name, version) = updates
+                .prompt
+                .get()
+                .map(|offer| (offer.name(), offer.version()))
+                .unwrap_or_default();
             vec![
                 title(t!("update.downloading_title")),
-                progress()
-                    .value(value.unwrap_or(0.0))
-                    .indeterminate(value.is_none())
-                    .track_style(|s| s.h(px(6.0)).rounded_full().overflow_hidden().bg(colors::TRACK))
-                    .indicator_style(move |s| match value {
-                        Some(_) => s.h_full().rounded_full().bg(colors::ACCENT_FILL),
-                        None => s.h_full().rounded_full().w(px(0.0)),
-                    })
-                    .into_element(),
+                message(t!("update.downloading_message", name = name, version = version)),
+                bar(percent(received, total)),
                 text(label)
                     .tabular_nums()
                     .text_size(px(12.0))
@@ -1910,6 +1974,11 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
                     .into_element(),
             ]
         }
+        UpdateStage::BrowserDownload(version) => vec![
+            title(t!("update.browser_downloading_title", version = version)),
+            message(t!("update.browser_downloading_message")),
+            ok(),
+        ],
         UpdateStage::Installing => vec![
             title(t!("update.installing_title")),
             message(t!("update.installing_message")),

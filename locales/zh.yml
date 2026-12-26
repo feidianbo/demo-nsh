@@ -37,6 +37,7 @@ home:
   format_web: 静态网站
   changes_title: 最近更新
   changes_subtitle: 每个版本改了什么。
+  change_1011: 更新时分步提示检查、下载和安装，进行中以文字代替按钮
   change_1010: 手机上的更新提示改用应用自己的对话框
   change_109: 最近更新补上 1.0.7 之后的版本
   change_108: 构建固定使用 nsh 0.11.0
@@ -112,6 +113,11 @@ settings:
 
 update:
   checking: 正在检查…
+  checking_title: 正在检查更新…
+  checking_message: 正在读取最新版本的信息，请稍候。
+  downloading: 正在下载…
+  downloading_percent: "正在下载… %{percent}%"
+  installing: 正在安装…
   ok: 好
   up_to_date_title: 已是最新版本
   up_to_date_message: "%{name} %{version} 是目前最新的版本。"
@@ -127,9 +133,12 @@ update:
   install: 安装更新
   download: 前往下载
   downloading_title: 正在下载更新…
+  downloading_message: "正在下载 %{name} %{version}，下载完成前请不要关闭应用。"
   progress: "%{received} / %{total}"
   installing_title: 正在安装更新…
   installing_message: 安装完成后应用会自动重新启动。
   install_failed_title: 更新失败
   browser_message: 点击“前往下载”后，浏览器会下载安装包，下载完成后打开它即可安装。
   open_failed: 无法打开下载链接，请稍后再试。
+  browser_downloading_title: "正在下载 %{version}"
+  browser_downloading_message: 安装包正在浏览器中下载，进度可以在浏览器或通知栏里查看。下载完成后打开安装包即可安装。

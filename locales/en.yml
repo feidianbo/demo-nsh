@@ -37,6 +37,7 @@ home:
   format_web: A static site
   changes_title: Recent changes
   changes_subtitle: What each release changed.
+  change_1011: Updates show checking, downloading and installing as text
   change_1010: Update prompts on phones use the app's own dialog
   change_109: Recent changes list the releases since 1.0.7
   change_108: Builds pinned to nsh 0.11.0
@@ -112,6 +113,11 @@ settings:
 
 update:
   checking: Checking…
+  checking_title: Checking for updates…
+  checking_message: Reading the newest version's details. This takes a moment.
+  downloading: Downloading…
+  downloading_percent: "Downloading… %{percent}%"
+  installing: Installing…
   ok: OK
   up_to_date_title: You're up to date
   up_to_date_message: "%{name} %{version} is the newest version available."
@@ -127,9 +133,12 @@ update:
   install: Install Update
   download: Download
   downloading_title: Downloading update…
+  downloading_message: "Downloading %{name} %{version}. Keep the app open until it finishes."
   progress: "%{received} of %{total}"
   installing_title: Installing update…
   installing_message: The app restarts when it's done.
   install_failed_title: Update failed
   browser_message: Download opens the package in your browser; open it when it finishes to install the update.
   open_failed: The download link couldn't be opened. Please try again later.
+  browser_downloading_title: "Downloading %{version}"
+  browser_downloading_message: The package is downloading in your browser; its progress shows there or in the notification bar. Open the package when it finishes to install the update.
