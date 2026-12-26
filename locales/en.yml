@@ -37,6 +37,9 @@ home:
   format_web: A static site
   changes_title: Recent changes
   changes_subtitle: What each release changed.
+  change_109: Recent changes list the releases since 1.0.7
+  change_108: Builds pinned to nsh 0.11.0
+  change_107: Getting started and package targets on Home
   change_106: Android packages signed with the release key
   change_105: Medium-sized buttons
   change_104: Updates through a mirror in mainland China

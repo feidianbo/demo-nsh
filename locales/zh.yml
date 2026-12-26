@@ -37,6 +37,9 @@ home:
   format_web: 静态网站
   changes_title: 最近更新
   changes_subtitle: 每个版本改了什么。
+  change_109: 最近更新补上 1.0.7 之后的版本
+  change_108: 构建固定使用 nsh 0.11.0
+  change_107: 首页加入快速上手和打包目标
   change_106: 安卓包改用正式签名
   change_105: 按钮改为适中尺寸
   change_104: 更新改走国内镜像
