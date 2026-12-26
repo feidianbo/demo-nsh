@@ -1,6 +1,7 @@
 name: Build & Package
 
 # 用 nsh 为各平台打包 demo-nsh（Rust 应用：nsh.json 里有 "root"）。
+# 目前暂时只启用 Android，macOS / Windows / Linux / Web 四个 job 已注释。
 # - push / PR 到 main：测试 + 打包，产物作为 Actions artifact 上传
 # - 推送 v* 标签：额外创建 GitHub Release，附上各平台安装包，
 #   以及应用更新用的压缩包和清单 latest.json（nsh.json 的 "updater"）
@@ -135,185 +136,185 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  # ---------------------------------------------------------------- macOS
-  macos:
-    name: Package macOS (universal .app)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
-
-      - uses: native-shell/setup-nsh@v1
-        with:
-          version: ${{ env.NSH_VERSION }}
-
-      # --sign - 为 ad hoc 签名；正式分发请换成 "Developer ID Application: …" 并公证
-      - name: nsh package --target macos
-        run: |
-          args=(--target macos --arch universal --sign - --build "${{ github.run_number }}")
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
-          nsh package "${args[@]}"
-          mkdir -p dist
-          ditto -c -k --keepParent ".nsh/out/$APP_NAME.app" "dist/$APP_NAME-macos-universal.zip"
-          # 应用更新用的压缩包：<Name>-<version>-macos-<arch>.tar.gz（只有签了名的 .app 才会生成）。
-          # 通用包两种处理器都能运行，若以 universal 命名，就按 aarch64 和 x86_64 各放一份
-          shopt -s nullglob
-          updates=(.nsh/out/"$APP_NAME"-[0-9]*-macos-*.tar.gz)
-          (( ${#updates[@]} )) || { echo "::error::没有生成更新压缩包"; exit 1; }
-          for f in "${updates[@]}"; do
-            name=$(basename "$f")
-            if [[ "$name" == *-macos-universal.tar.gz ]]; then
-              cp "$f" "dist/${name%-universal.tar.gz}-aarch64.tar.gz"
-              cp "$f" "dist/${name%-universal.tar.gz}-x86_64.tar.gz"
-            else
-              cp "$f" dist/
-            fi
-          done
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: macos
-          path: dist/*
-          if-no-files-found: error
-
-  # ---------------------------------------------------------------- Windows
-  windows:
-    name: Package Windows (.zip + setup.exe)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
-
-      # 装了 Inno Setup 6，nsh package 才会额外生成 <Name>-setup.exe
-      - name: Install Inno Setup
-        run: |
-          if [[ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]]; then
-            choco install innosetup -y --no-progress
-          fi
-
-      - uses: native-shell/setup-nsh@v1
-        with:
-          version: ${{ env.NSH_VERSION }}
-
-      - name: nsh package --target windows
-        run: |
-          args=(--target windows --build "${{ github.run_number }}")
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
-          nsh package "${args[@]}"
-          mkdir -p dist
-          cp ".nsh/out/$APP_NAME.zip" "dist/$APP_NAME-windows-x64.zip"
-          if [[ -f ".nsh/out/$APP_NAME-setup.exe" ]]; then
-            cp ".nsh/out/$APP_NAME-setup.exe" "dist/$APP_NAME-windows-x64-setup.exe"
-          fi
-          # 应用更新用的压缩包：<Name>-<version>-windows-<arch>.zip
-          shopt -s nullglob
-          updates=(.nsh/out/"$APP_NAME"-[0-9]*-windows-*.zip)
-          (( ${#updates[@]} )) || { echo "::error::没有生成更新压缩包"; exit 1; }
-          cp "${updates[@]}" dist/
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: windows
-          path: dist/*
-          if-no-files-found: error
-
-  # ---------------------------------------------------------------- Linux
-  linux:
-    name: Package Linux (.tar.gz)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install GTK 4 / WebKitGTK dev packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev clang
-
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
-
-      - uses: native-shell/setup-nsh@v1
-        with:
-          version: ${{ env.NSH_VERSION }}
-
-      - name: nsh package --target linux
-        run: |
-          args=(--target linux --build "${{ github.run_number }}")
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
-          nsh package "${args[@]}"
-          mkdir -p dist
-          cp ".nsh/out/$APP_NAME.tar.gz" "dist/$APP_NAME-linux-x64.tar.gz"
-          # 应用更新用的压缩包：<Name>-<version>-linux-<arch>.tar.gz
-          shopt -s nullglob
-          updates=(.nsh/out/"$APP_NAME"-[0-9]*-linux-*.tar.gz)
-          (( ${#updates[@]} )) || { echo "::error::没有生成更新压缩包"; exit 1; }
-          cp "${updates[@]}" dist/
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: linux
-          path: dist/*
-          if-no-files-found: error
-
-  # ---------------------------------------------------------------- Web
-  web:
-    name: Package Web (static site)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-
-      # wasm32 需要能编译到 WebAssembly 的 clang 和 llvm-ar；
-      # GTK 开发包供宿主上的 describe 程序使用（原因同 Android job）
-      - name: Install clang / llvm / GTK 4 dev packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang llvm libgtk-4-dev libwebkitgtk-6.0-dev
-          echo "CC_wasm32_unknown_unknown=clang" >> "$GITHUB_ENV"
-          echo "AR_wasm32_unknown_unknown=llvm-ar" >> "$GITHUB_ENV"
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
-
-      - uses: native-shell/setup-nsh@v1
-        with:
-          version: ${{ env.NSH_VERSION }}
-          components: web
-
-      - name: nsh package --target web
-        run: |
-          args=(--target web --build "${{ github.run_number }}")
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
-          nsh package "${args[@]}"
-          mkdir -p dist
-          tar -czf "dist/$APP_NAME-web.tar.gz" -C .nsh/out "$APP_NAME"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: web
-          path: dist/*
-          if-no-files-found: error
-
+#   # ---------------------------------------------------------------- macOS
+#   macos:
+#     name: Package macOS (universal .app)
+#     runs-on: macos-latest
+#     steps:
+#       - uses: actions/checkout@v7
+#
+#       - uses: dtolnay/rust-toolchain@stable
+#         with:
+#           targets: aarch64-apple-darwin,x86_64-apple-darwin
+#       - uses: Swatinem/rust-cache@v2
+#         with:
+#           cache-on-failure: true
+#
+#       - uses: native-shell/setup-nsh@v1
+#         with:
+#           version: ${{ env.NSH_VERSION }}
+#
+#       # --sign - 为 ad hoc 签名；正式分发请换成 "Developer ID Application: …" 并公证
+#       - name: nsh package --target macos
+#         run: |
+#           args=(--target macos --arch universal --sign - --build "${{ github.run_number }}")
+#           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
+#           nsh package "${args[@]}"
+#           mkdir -p dist
+#           ditto -c -k --keepParent ".nsh/out/$APP_NAME.app" "dist/$APP_NAME-macos-universal.zip"
+#           # 应用更新用的压缩包：<Name>-<version>-macos-<arch>.tar.gz（只有签了名的 .app 才会生成）。
+#           # 通用包两种处理器都能运行，若以 universal 命名，就按 aarch64 和 x86_64 各放一份
+#           shopt -s nullglob
+#           updates=(.nsh/out/"$APP_NAME"-[0-9]*-macos-*.tar.gz)
+#           (( ${#updates[@]} )) || { echo "::error::没有生成更新压缩包"; exit 1; }
+#           for f in "${updates[@]}"; do
+#             name=$(basename "$f")
+#             if [[ "$name" == *-macos-universal.tar.gz ]]; then
+#               cp "$f" "dist/${name%-universal.tar.gz}-aarch64.tar.gz"
+#               cp "$f" "dist/${name%-universal.tar.gz}-x86_64.tar.gz"
+#             else
+#               cp "$f" dist/
+#             fi
+#           done
+#
+#       - uses: actions/upload-artifact@v7
+#         with:
+#           name: macos
+#           path: dist/*
+#           if-no-files-found: error
+#
+#   # ---------------------------------------------------------------- Windows
+#   windows:
+#     name: Package Windows (.zip + setup.exe)
+#     runs-on: windows-latest
+#     steps:
+#       - uses: actions/checkout@v7
+#
+#       - uses: dtolnay/rust-toolchain@stable
+#       - uses: Swatinem/rust-cache@v2
+#         with:
+#           cache-on-failure: true
+#
+#       # 装了 Inno Setup 6，nsh package 才会额外生成 <Name>-setup.exe
+#       - name: Install Inno Setup
+#         run: |
+#           if [[ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]]; then
+#             choco install innosetup -y --no-progress
+#           fi
+#
+#       - uses: native-shell/setup-nsh@v1
+#         with:
+#           version: ${{ env.NSH_VERSION }}
+#
+#       - name: nsh package --target windows
+#         run: |
+#           args=(--target windows --build "${{ github.run_number }}")
+#           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
+#           nsh package "${args[@]}"
+#           mkdir -p dist
+#           cp ".nsh/out/$APP_NAME.zip" "dist/$APP_NAME-windows-x64.zip"
+#           if [[ -f ".nsh/out/$APP_NAME-setup.exe" ]]; then
+#             cp ".nsh/out/$APP_NAME-setup.exe" "dist/$APP_NAME-windows-x64-setup.exe"
+#           fi
+#           # 应用更新用的压缩包：<Name>-<version>-windows-<arch>.zip
+#           shopt -s nullglob
+#           updates=(.nsh/out/"$APP_NAME"-[0-9]*-windows-*.zip)
+#           (( ${#updates[@]} )) || { echo "::error::没有生成更新压缩包"; exit 1; }
+#           cp "${updates[@]}" dist/
+#
+#       - uses: actions/upload-artifact@v7
+#         with:
+#           name: windows
+#           path: dist/*
+#           if-no-files-found: error
+#
+#   # ---------------------------------------------------------------- Linux
+#   linux:
+#     name: Package Linux (.tar.gz)
+#     runs-on: ubuntu-24.04
+#     steps:
+#       - uses: actions/checkout@v7
+#
+#       - name: Install GTK 4 / WebKitGTK dev packages
+#         run: |
+#           sudo apt-get update
+#           sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev clang
+#
+#       - uses: dtolnay/rust-toolchain@stable
+#       - uses: Swatinem/rust-cache@v2
+#         with:
+#           cache-on-failure: true
+#
+#       - uses: native-shell/setup-nsh@v1
+#         with:
+#           version: ${{ env.NSH_VERSION }}
+#
+#       - name: nsh package --target linux
+#         run: |
+#           args=(--target linux --build "${{ github.run_number }}")
+#           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
+#           nsh package "${args[@]}"
+#           mkdir -p dist
+#           cp ".nsh/out/$APP_NAME.tar.gz" "dist/$APP_NAME-linux-x64.tar.gz"
+#           # 应用更新用的压缩包：<Name>-<version>-linux-<arch>.tar.gz
+#           shopt -s nullglob
+#           updates=(.nsh/out/"$APP_NAME"-[0-9]*-linux-*.tar.gz)
+#           (( ${#updates[@]} )) || { echo "::error::没有生成更新压缩包"; exit 1; }
+#           cp "${updates[@]}" dist/
+#
+#       - uses: actions/upload-artifact@v7
+#         with:
+#           name: linux
+#           path: dist/*
+#           if-no-files-found: error
+#
+#   # ---------------------------------------------------------------- Web
+#   web:
+#     name: Package Web (static site)
+#     runs-on: ubuntu-24.04
+#     steps:
+#       - uses: actions/checkout@v7
+#
+#       # wasm32 需要能编译到 WebAssembly 的 clang 和 llvm-ar；
+#       # GTK 开发包供宿主上的 describe 程序使用（原因同 Android job）
+#       - name: Install clang / llvm / GTK 4 dev packages
+#         run: |
+#           sudo apt-get update
+#           sudo apt-get install -y --no-install-recommends clang llvm libgtk-4-dev libwebkitgtk-6.0-dev
+#           echo "CC_wasm32_unknown_unknown=clang" >> "$GITHUB_ENV"
+#           echo "AR_wasm32_unknown_unknown=llvm-ar" >> "$GITHUB_ENV"
+#
+#       - uses: dtolnay/rust-toolchain@stable
+#         with:
+#           targets: wasm32-unknown-unknown
+#       - uses: Swatinem/rust-cache@v2
+#         with:
+#           cache-on-failure: true
+#
+#       - uses: native-shell/setup-nsh@v1
+#         with:
+#           version: ${{ env.NSH_VERSION }}
+#           components: web
+#
+#       - name: nsh package --target web
+#         run: |
+#           args=(--target web --build "${{ github.run_number }}")
+#           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then args+=(--app-version "${GITHUB_REF_NAME#v}"); fi
+#           nsh package "${args[@]}"
+#           mkdir -p dist
+#           tar -czf "dist/$APP_NAME-web.tar.gz" -C .nsh/out "$APP_NAME"
+#
+#       - uses: actions/upload-artifact@v7
+#         with:
+#           name: web
+#           path: dist/*
+#           if-no-files-found: error
+#
   # ---------------------------------------------------------------- Release
   release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, android, macos, windows, linux, web]
+    needs: [test, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
