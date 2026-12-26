@@ -521,10 +521,10 @@ enum ButtonVariant {
 /// The smallest target a finger gets (the gallery's `TOUCH_TARGET`).
 const TOUCH_TARGET: f32 = 44.0;
 
-/// A small pill button (the gallery's `buttonLook({ size: "small" })`): 24 pt
-/// with a pointer, 36 on a touch screen, where presses also count past it up
-/// to a 44 pt target; its label (a key) in regular weight, a touch of
-/// transparency under the pointer, dimmed while pressed.
+/// A medium pill button (the gallery's `buttonLook({ size: "medium" })`, not
+/// `"small"`): 32 pt with a pointer, the full 44 pt touch target on a touch
+/// screen; its label (a key) in regular weight, a touch of transparency
+/// under the pointer, dimmed while pressed.
 fn button(
     label: &'static str,
     variant: ButtonVariant,
@@ -543,10 +543,12 @@ fn button_with(
     on_press: impl Fn() + 'static,
 ) -> impl IntoElement {
     let desktop = is_desktop();
+    // Medium: 32 / 14 / 14 with a pointer, 44 / 18 / 16 on a touch screen
+    // (was small: 24 / 8 / 12 and 36 / 12 / 14).
     let (height, pad, font) = if desktop {
-        (24.0, 8.0, 12.0)
+        (32.0, 14.0, 14.0)
     } else {
-        (36.0, 12.0, 14.0)
+        (TOUCH_TARGET, 18.0, 16.0)
     };
     let slop = ((TOUCH_TARGET - height) / 2.0).max(0.0);
     let (finish, content) = match variant {
