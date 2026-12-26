@@ -37,6 +37,7 @@ home:
   format_web: 静态网站
   changes_title: 最近更新
   changes_subtitle: 每个版本改了什么。
+  change_1010: 手机上的更新提示改用应用自己的对话框
   change_109: 最近更新补上 1.0.7 之后的版本
   change_108: 构建固定使用 nsh 0.11.0
   change_107: 首页加入快速上手和打包目标
@@ -130,3 +131,5 @@ update:
   installing_title: 正在安装更新…
   installing_message: 安装完成后应用会自动重新启动。
   install_failed_title: 更新失败
+  browser_message: 点击“前往下载”后，浏览器会下载安装包，下载完成后打开它即可安装。
+  open_failed: 无法打开下载链接，请稍后再试。

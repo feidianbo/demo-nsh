@@ -132,13 +132,19 @@ pub fn App() -> impl IntoElement {
     // `latest.json`): check once, quietly, at startup. Nothing shows when the
     // app is up to date, the check fails or the user skipped the version;
     // otherwise the app's own update dialog asks ([`update_dialog`]).
-    // `nsh run`, `cargo run` and the web never find one.
+    // `nsh run`, `cargo run` and the web never find one. On the phones NSH
+    // would ask in the system's alert, so the app checks there itself
+    // ([`check_quietly`]).
     let updates = Updates::install();
-    spawn(prompt_for_update(
-        UpdatePromptOptions::default()
-            .quiet(true)
-            .locale(locale().to_string()),
-    ));
+    if asks_itself() {
+        spawn(check_quietly(updates));
+    } else {
+        spawn(prompt_for_update(
+            UpdatePromptOptions::default()
+                .quiet(true)
+                .locale(locale().to_string()),
+        ));
+    }
 
     // Window model v2 (nsh 0.11): the app host never shows, so a desktop app
     // declares its own window — with a title bar, resizable and movable.
@@ -703,7 +709,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 7] = [
+const CHANGES: [(&str, &str); 8] = [
+    ("1.0.10", "home.change_1010"),
     ("1.0.9", "home.change_109"),
     ("1.0.8", "home.change_108"),
     ("1.0.7", "home.change_107"),
@@ -1357,6 +1364,97 @@ fn update_row(updates: Updates) -> impl IntoElement {
 const UPDATE_MANIFEST: &str =
     "https://gh-proxy.com/https://github.com/feidianbo/demo-nsh/releases/latest/download/latest.json";
 
+/// Where a phone downloads an update whose `latest.json` names no package
+/// for it: the newest release's page.
+const RELEASES_PAGE: &str = "https://github.com/feidianbo/demo-nsh/releases/latest";
+
+/// The file in the app's data directory that keeps the version the user
+/// skipped on the phones ([`check_quietly`]); NSH keeps its own elsewhere.
+const SKIPPED_FILE: &str = "skipped-update";
+
+/// Whether the app checks for updates and asks about them itself: on the
+/// phones (Android, iOS), where NSH's prompt would ask in the system's
+/// alert, not in the app's dialog (its presenter runs on the desktops
+/// only). The desktops, and the web (which never updates), leave it to NSH.
+fn asks_itself() -> bool {
+    !is_desktop() && os() != Os::Web
+}
+
+/// An update the check found, and how to get it.
+#[derive(Clone)]
+enum Offer {
+    /// NSH's prompt (the desktops): it downloads and installs the update.
+    Nsh(UpdatePrompt),
+    /// A release the app read itself (the phones): its package downloads in
+    /// the browser, and the system installs it.
+    Release {
+        version: String,
+        current: String,
+        url: String,
+    },
+}
+
+impl Offer {
+    fn version(&self) -> String {
+        match self {
+            Offer::Nsh(prompt) => prompt.version.clone(),
+            Offer::Release { version, .. } => version.clone(),
+        }
+    }
+
+    fn current(&self) -> String {
+        match self {
+            Offer::Nsh(prompt) => prompt.current_version.clone(),
+            Offer::Release { current, .. } => current.clone(),
+        }
+    }
+
+    fn name(&self) -> String {
+        match self {
+            Offer::Nsh(prompt) => prompt.app_name.clone(),
+            Offer::Release { .. } => app_name(),
+        }
+    }
+
+    /// What changed, when the update says.
+    fn notes(&self) -> Option<String> {
+        match self {
+            Offer::Nsh(prompt) => prompt
+                .notes
+                .as_deref()
+                .map(str::trim)
+                .filter(|notes| !notes.is_empty())
+                .map(str::to_owned),
+            Offer::Release { .. } => None,
+        }
+    }
+
+    /// Whether the app installs it itself (else its package or page opens).
+    fn can_install(&self) -> bool {
+        matches!(self, Offer::Nsh(prompt) if prompt.can_install)
+    }
+
+    /// Skip This Version: the next quiet check does not offer it.
+    fn skip(&self) {
+        match self {
+            Offer::Nsh(prompt) => prompt.skip(),
+            Offer::Release { version, .. } => {
+                if let Some(dir) = data_dir() {
+                    let _ = std::fs::create_dir_all(&dir);
+                    let _ = std::fs::write(dir.join(SKIPPED_FILE), version);
+                }
+            }
+        }
+    }
+}
+
+/// The version the user skipped on the phones ([`Offer::skip`]).
+fn skipped_version() -> Option<String> {
+    let dir = data_dir()?;
+    let version = std::fs::read_to_string(dir.join(SKIPPED_FILE)).ok()?;
+    Some(version.trim().to_owned())
+}
+
 /// Where an update check is: what [`update_dialog`] shows.
 #[derive(Debug, Clone, PartialEq)]
 enum UpdateStage {
@@ -1385,14 +1483,14 @@ enum UpdateStage {
 #[derive(Clone, Copy)]
 struct Updates {
     stage: Signal<UpdateStage>,
-    /// The update NSH found, and what can be done with it.
-    prompt: Stored<Option<UpdatePrompt>>,
+    /// The update the check found, and what can be done with it.
+    prompt: Stored<Option<Offer>>,
 }
 
 impl Updates {
     /// The state, with NSH's update prompt shown in the app's own dialog:
-    /// NSH calls this presenter on the desktops (elsewhere the system's
-    /// alert asks), in place of its separate window.
+    /// NSH calls this presenter on the desktops, in place of its separate
+    /// window. The phones never reach it ([`asks_itself`]).
     fn install() -> Updates {
         let updates = Updates {
             stage: signal(UpdateStage::Idle),
@@ -1405,13 +1503,18 @@ impl Updates {
         effect(move || {
             untracked(|| {
                 set_update_presenter(move |prompt: &UpdatePrompt| {
-                    updates.prompt.replace(Some(prompt.clone()));
-                    updates.stage.set(UpdateStage::Available);
+                    updates.offer(Offer::Nsh(prompt.clone()));
                     true
                 })
             })
         });
         updates
+    }
+
+    /// Shows `offer` in the dialog.
+    fn offer(&self, offer: Offer) {
+        self.prompt.replace(Some(offer));
+        self.stage.set(UpdateStage::Available);
     }
 
     /// Whether a check, a download or an install runs.
@@ -1428,9 +1531,10 @@ impl Updates {
     }
 }
 
-/// The check the user asked for: reads the newest release's version, then
-/// says the app is up to date, why the check failed, or lets NSH offer the
-/// update (in [`update_dialog`] on the desktops).
+/// The check the user asked for: reads the newest release, then says the
+/// app is up to date, why the check failed, or offers the update in
+/// [`update_dialog`]: the release itself on the phones, NSH's prompt on the
+/// desktops.
 fn check_for_updates(updates: Updates) {
     if updates.busy() {
         return;
@@ -1438,14 +1542,14 @@ fn check_for_updates(updates: Updates) {
     updates.stage.set(UpdateStage::Checking);
     spawn(async move {
         let info = app_info();
-        let latest = latest_version().await;
+        let latest = latest_release().await;
         let development = info.as_ref().is_none_or(|info| info.development);
         let current = info.and_then(|info| info.version).unwrap_or_default();
         let latest = match latest {
             _ if development => {
                 updates
                     .stage
-                    .set(UpdateStage::Development(latest.ok()));
+                    .set(UpdateStage::Development(latest.ok().map(|r| r.version)));
                 return;
             }
             Ok(latest) => latest,
@@ -1454,21 +1558,67 @@ fn check_for_updates(updates: Updates) {
                 return;
             }
         };
-        if !is_newer(&latest, &current) {
+        if !is_newer(&latest.version, &current) {
             updates.stage.set(UpdateStage::UpToDate(current));
             return;
         }
+        if asks_itself() {
+            updates.offer(latest.offer(current));
+            return;
+        }
         prompt_for_update(UpdatePromptOptions::default().locale(locale().to_string())).await;
-        // On the desktops the presenter showed the update (`Available`);
-        // elsewhere the system's alert asked and is done.
+        // The presenter showed the update (`Available`); else NSH found
+        // nothing to offer.
         if updates.stage.get() == UpdateStage::Checking {
             updates.close();
         }
     });
 }
 
-/// The version of the newest release, from its `latest.json`.
-async fn latest_version() -> Result<String, String> {
+/// The check at startup on the phones ([`asks_itself`]): offers a newer
+/// release the user did not skip; says nothing otherwise (up to date, a
+/// failed check, a development run), as NSH's quiet check does.
+async fn check_quietly(updates: Updates) {
+    let Some(info) = app_info() else {
+        return;
+    };
+    if info.development {
+        return;
+    }
+    let current = info.version.unwrap_or_default();
+    let Ok(latest) = latest_release().await else {
+        return;
+    };
+    if !is_newer(&latest.version, &current)
+        || skipped_version().as_deref() == Some(latest.version.as_str())
+    {
+        return;
+    }
+    if updates.stage.get() == UpdateStage::Idle {
+        updates.offer(latest.offer(current));
+    }
+}
+
+/// The newest release, as its `latest.json` says.
+struct Release {
+    version: String,
+    /// The package for this platform (`platforms["android-aarch64"].url`).
+    url: Option<String>,
+}
+
+impl Release {
+    /// The release as the dialog offers it to a run of version `current`.
+    fn offer(self, current: String) -> Offer {
+        Offer::Release {
+            version: self.version,
+            current,
+            url: self.url.unwrap_or_else(|| RELEASES_PAGE.to_owned()),
+        }
+    }
+}
+
+/// The newest release, from its `latest.json`.
+async fn latest_release() -> Result<Release, String> {
     let mut request = HttpRequest::get(UPDATE_MANIFEST);
     request.cache = HttpCache::NoStore;
     let response = fetch(request).await?;
@@ -1477,11 +1627,19 @@ async fn latest_version() -> Result<String, String> {
     }
     let manifest: nsh_core::JsonValue =
         serde_json::from_slice(&response.body).map_err(|e| e.to_string())?;
-    manifest
+    let version = manifest
         .get("version")
         .and_then(|v| v.as_str())
         .map(str::to_owned)
-        .ok_or_else(|| "latest.json: no \"version\"".to_owned())
+        .ok_or_else(|| "latest.json: no \"version\"".to_owned())?;
+    let platform = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
+    let url = manifest
+        .get("platforms")
+        .and_then(|p| p.get(platform.as_str()))
+        .and_then(|p| p.get("url"))
+        .and_then(|u| u.as_str())
+        .map(str::to_owned);
+    Ok(Release { version, url })
 }
 
 /// Whether `latest` is a later version than `current` (`1.0.10` after
@@ -1506,11 +1664,26 @@ fn is_newer(latest: &str, current: &str) -> bool {
 }
 
 /// Install Update: downloads the update with its progress, then installs
-/// it and restarts; where the app cannot install itself, opens its page.
+/// it and restarts; where the app cannot install itself, opens its package
+/// (the phones: the browser downloads it, the system installs it) or page.
 fn install_update(updates: Updates) {
-    let Some(prompt) = updates.prompt.get() else {
+    let Some(offer) = updates.prompt.get() else {
         updates.close();
         return;
+    };
+    let prompt = match offer {
+        Offer::Release { url, .. } => {
+            updates.close();
+            spawn(async move {
+                if !open_url(url).await {
+                    updates
+                        .stage
+                        .set(UpdateStage::InstallFailed(t!("update.open_failed")));
+                }
+            });
+            return;
+        }
+        Offer::Nsh(prompt) => prompt,
     };
     if !prompt.can_install {
         updates.close();
@@ -1647,28 +1820,28 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
             ok(),
         ],
         UpdateStage::Available => {
-            let Some(prompt) = updates.prompt.get() else {
+            let Some(offer) = updates.prompt.get() else {
                 return Vec::new();
             };
-            let notes = prompt
-                .notes
-                .clone()
-                .map(|notes| notes.trim().to_owned())
-                .filter(|notes| !notes.is_empty());
-            let install_label = if prompt.can_install {
+            let notes = offer.notes();
+            let install_label = if offer.can_install() {
                 "update.install"
             } else {
                 "update.download"
             };
+            let version = offer.version();
             let mut body = vec![
-                title(t!("update.available_title", version = prompt.version)),
+                title(t!("update.available_title", version = version)),
                 message(t!(
                     "update.available_message",
-                    name = prompt.app_name,
-                    version = prompt.version,
-                    current = prompt.current_version
+                    name = offer.name(),
+                    version = version,
+                    current = offer.current()
                 )),
             ];
+            if matches!(offer, Offer::Release { .. }) {
+                body.push(message(t!("update.browser_message")));
+            }
             if let Some(notes) = notes {
                 body.push(
                     inset()
@@ -1685,7 +1858,7 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
                         .into_element(),
                 );
             }
-            let skip = prompt.clone();
+            let skip = offer.clone();
             body.push(
                 view()
                     .flex_row()

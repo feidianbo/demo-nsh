@@ -37,6 +37,7 @@ home:
   format_web: A static site
   changes_title: Recent changes
   changes_subtitle: What each release changed.
+  change_1010: Update prompts on phones use the app's own dialog
   change_109: Recent changes list the releases since 1.0.7
   change_108: Builds pinned to nsh 0.11.0
   change_107: Getting started and package targets on Home
@@ -130,3 +131,5 @@ update:
   installing_title: Installing update…
   installing_message: The app restarts when it's done.
   install_failed_title: Update failed
+  browser_message: Download opens the package in your browser; open it when it finishes to install the update.
+  open_failed: The download link couldn't be opened. Please try again later.
