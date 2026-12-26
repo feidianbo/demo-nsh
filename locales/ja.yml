@@ -85,3 +85,25 @@ settings:
   version_dev: 開発ビルド
   updates: ソフトウェア・アップデート
   check_updates: アップデートを確認
+
+update:
+  checking: 確認中…
+  ok: OK
+  up_to_date_title: 最新の状態です
+  up_to_date_message: "%{name} %{version} は現在の最新バージョンです。"
+  development_title: 開発ビルドはアップデートされません
+  development_message: これは開発実行（nsh run または cargo run）です。アプリのアップデートはパッケージからインストールしたビルドでのみ使えます。
+  development_latest: "これは開発実行（nsh run または cargo run）です。アプリのアップデートはパッケージからインストールしたビルドでのみ使えます。GitHub の最新バージョンは %{version} です。"
+  check_failed_title: アップデートを確認できませんでした
+  check_failed_message: アップデート情報を取得できませんでした。ネットワークを確認して、もう一度お試しください。
+  available_title: "新しいバージョン %{version} があります"
+  available_message: "%{name} %{version} が公開されました（現在のバージョンは %{current}）。"
+  skip: このバージョンをスキップ
+  later: 後で通知
+  install: アップデートをインストール
+  download: ダウンロード
+  downloading_title: アップデートをダウンロード中…
+  progress: "%{received} / %{total}"
+  installing_title: アップデートをインストール中…
+  installing_message: 完了するとアプリが再起動します。
+  install_failed_title: アップデートに失敗しました

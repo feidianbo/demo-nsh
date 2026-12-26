@@ -25,12 +25,12 @@
 
 mod theme;
 
-use nsh_base::{AlertDialogInput, AlertDialogOptions, alert_dialog, dialog};
+use nsh_base::{AlertDialogInput, AlertDialogOptions, alert_dialog, dialog, progress};
 use nsh_core::{
     Bounds, Points,
-    platform::{Locale, Os},
+    platform::{HttpCache, HttpRequest, Locale, Os},
     prelude::*,
-    runtime::{UpdatePromptOptions, prompt_for_update},
+    runtime::{UpdatePrompt, UpdatePromptOptions, prompt_for_update, set_update_presenter},
     t,
 };
 use theme::{Finish, Finished, colors, motion, radius, tints};
@@ -131,9 +131,14 @@ pub fn App() -> impl IntoElement {
     // App updates (`nsh.json` `"updater"`: the latest GitHub Release's
     // `latest.json`): check once, quietly, at startup. Nothing shows when the
     // app is up to date, the check fails or the user skipped the version;
-    // otherwise NSH's own prompt asks. `nsh run`, `cargo run` and the web
-    // never find one.
-    spawn(prompt_for_update(UpdatePromptOptions::default().quiet(true)));
+    // otherwise the app's own update dialog asks ([`update_dialog`]).
+    // `nsh run`, `cargo run` and the web never find one.
+    let updates = Updates::install();
+    spawn(prompt_for_update(
+        UpdatePromptOptions::default()
+            .quiet(true)
+            .locale(locale().to_string()),
+    ));
 
     // Window model v2 (nsh 0.11): the app host never shows, so a desktop app
     // declares its own window — with a title bar, resizable and movable.
@@ -146,16 +151,22 @@ pub fn App() -> impl IntoElement {
             let body = dynamic(move || match tab.get() {
                 1 => discover_page(selected, desktop).into_element(),
                 2 => dialog_page(answer, dialog_open, desktop).into_element(),
-                3 => settings_page(appearance, language, notifications, haptics, desktop)
+                3 => settings_page(appearance, language, notifications, haptics, updates, desktop)
                     .into_element(),
                 _ => home_page(count, desktop).into_element(),
             });
 
-            if desktop {
+            let shell = if desktop {
                 desktop_shell(tab, body).into_element()
             } else {
                 phone_shell(tab, body).into_element()
-            }
+            };
+            // The update dialog sits over whichever page shows: the startup
+            // check can find an update anywhere.
+            view()
+                .flex_1()
+                .child(shell)
+                .child(update_dialog(updates))
         })
 }
 
@@ -519,6 +530,18 @@ fn button(
     variant: ButtonVariant,
     on_press: impl Fn() + 'static,
 ) -> impl IntoElement {
+    button_with(tr(label), variant, || false, on_press)
+}
+
+/// A [`button`] whose label is any text, read in a closure, and that is
+/// greyed out and ignores presses while `busy` says so (a task it started
+/// still runs).
+fn button_with(
+    label: impl Fn() -> String + 'static,
+    variant: ButtonVariant,
+    busy: impl Fn() -> bool + 'static,
+    on_press: impl Fn() + 'static,
+) -> impl IntoElement {
     let desktop = is_desktop();
     let (height, pad, font) = if desktop {
         (24.0, 8.0, 12.0)
@@ -544,10 +567,15 @@ fn button(
         .when(!desktop && slop > 0.0, |v| {
             v.hit_slop(EdgeInsets::all(Points(slop)))
         })
-        .hover(|s| s.opacity(0.92))
-        .active(|s| s.opacity(0.8))
+        // Pointer over it: a little lighter; pressed: clearly dimmed and a
+        // touch smaller, so a click is seen even when what it starts takes
+        // a moment; busy: greyed out and inert.
+        .hover(|s| s.opacity(0.85))
+        .active(|s| s.opacity(0.6).scale(0.96))
+        .disabled(busy)
+        .disabled_style(|s| s.opacity(0.5))
         .on_press(on_press)
-        .child(text(tr(label)).text_size(px(font)).text_color(content))
+        .child(text(label).text_size(px(font)).text_color(content))
 }
 
 // --- The pages ------------------------------------------------------------
@@ -917,6 +945,7 @@ fn settings_page(
     language: Signal<Option<&'static str>>,
     notifications: Signal<bool>,
     haptics: Signal<bool>,
+    updates: Updates,
     desktop: bool,
 ) -> impl IntoElement {
     view()
@@ -974,7 +1003,7 @@ fn settings_page(
                             // Asked of the OS at run time, not `cfg!(wasm32)`:
                             // `nsh run` builds the crate for wasm32 on every
                             // desktop too, which would hide the row there.
-                            .when(os() != Os::Web, |v| v.child(update_row())),
+                            .when(os() != Os::Web, |v| v.child(update_row(updates))),
                     )),
             ),
         )
@@ -1182,9 +1211,10 @@ fn app_version() -> String {
         .unwrap_or_else(|| t!("settings.version_dev"))
 }
 
-/// "Check for Updates": NSH's update prompt, which here also says when the
-/// app is up to date or the check failed (the user asked).
-fn update_row() -> impl IntoElement {
+/// "Check for Updates": the app's own check, whose every outcome shows in
+/// [`update_dialog`]. While it runs the button says so and is inert.
+fn update_row(updates: Updates) -> impl IntoElement {
+    let checking = move || updates.stage.get() == UpdateStage::Checking;
     row(false)
         .justify_between()
         .gap_4()
@@ -1193,13 +1223,421 @@ fn update_row() -> impl IntoElement {
                 .text_size(px(15.0))
                 .text_color(colors::TEXT),
         )
-        .child(button(
-            "settings.check_updates",
-            ButtonVariant::Secondary,
-            || {
-                spawn(prompt_for_update(UpdatePromptOptions::default()));
+        .child(button_with(
+            move || {
+                if checking() {
+                    t!("update.checking")
+                } else {
+                    t!("settings.check_updates")
+                }
             },
+            ButtonVariant::Secondary,
+            move || updates.busy(),
+            move || check_for_updates(updates),
         ))
+}
+
+// --- App updates -----------------------------------------------------------
+
+/// The manifest the packaged updater checks (`nsh.json`
+/// `"updater": { "github" }`, as `nsh-updater` names it): read here only to
+/// tell the user the outcome; what installs is still checked by NSH
+/// (signature, version, SHA-256).
+const UPDATE_MANIFEST: &str =
+    "https://github.com/feidianbo/demo-nsh/releases/latest/download/latest.json";
+
+/// Where an update check is: what [`update_dialog`] shows.
+#[derive(Debug, Clone, PartialEq)]
+enum UpdateStage {
+    /// Nothing to show.
+    Idle,
+    /// The user asked; the check runs.
+    Checking,
+    /// The running version (given) is the newest.
+    UpToDate(String),
+    /// A development run (`nsh run`, `cargo run`), which never updates: the
+    /// newest release's version, when the check got it.
+    Development(Option<String>),
+    /// The check failed: why.
+    CheckFailed(String),
+    /// A newer version, to ask about ([`Updates::prompt`]).
+    Available,
+    /// Downloading it: the bytes received and the total, when known.
+    Downloading(u64, Option<u64>),
+    /// Installing it; the app restarts into it.
+    Installing,
+    /// Downloading or installing failed: why.
+    InstallFailed(String),
+}
+
+/// The app's update state, shared by Settings and the dialog.
+#[derive(Clone, Copy)]
+struct Updates {
+    stage: Signal<UpdateStage>,
+    /// The update NSH found, and what can be done with it.
+    prompt: Stored<Option<UpdatePrompt>>,
+}
+
+impl Updates {
+    /// The state, with NSH's update prompt shown in the app's own dialog:
+    /// NSH calls this presenter on the desktops (elsewhere the system's
+    /// alert asks), in place of its separate window.
+    fn install() -> Updates {
+        let updates = Updates {
+            stage: signal(UpdateStage::Idle),
+            prompt: stored(None),
+        };
+        // Installed from an effect, not the component body: the presenter
+        // lives in a signal of the engine, and a body must not write one.
+        // It runs once (it reads nothing), after `nsh-base`'s own, which it
+        // replaces.
+        effect(move || {
+            untracked(|| {
+                set_update_presenter(move |prompt: &UpdatePrompt| {
+                    updates.prompt.replace(Some(prompt.clone()));
+                    updates.stage.set(UpdateStage::Available);
+                    true
+                })
+            })
+        });
+        updates
+    }
+
+    /// Whether a check, a download or an install runs.
+    fn busy(&self) -> bool {
+        matches!(
+            self.stage.get(),
+            UpdateStage::Checking | UpdateStage::Downloading(..) | UpdateStage::Installing
+        )
+    }
+
+    /// Closes the dialog.
+    fn close(&self) {
+        self.stage.set(UpdateStage::Idle);
+    }
+}
+
+/// The check the user asked for: reads the newest release's version, then
+/// says the app is up to date, why the check failed, or lets NSH offer the
+/// update (in [`update_dialog`] on the desktops).
+fn check_for_updates(updates: Updates) {
+    if updates.busy() {
+        return;
+    }
+    updates.stage.set(UpdateStage::Checking);
+    spawn(async move {
+        let info = app_info();
+        let latest = latest_version().await;
+        let development = info.as_ref().is_none_or(|info| info.development);
+        let current = info.and_then(|info| info.version).unwrap_or_default();
+        let latest = match latest {
+            _ if development => {
+                updates
+                    .stage
+                    .set(UpdateStage::Development(latest.ok()));
+                return;
+            }
+            Ok(latest) => latest,
+            Err(error) => {
+                updates.stage.set(UpdateStage::CheckFailed(error));
+                return;
+            }
+        };
+        if !is_newer(&latest, &current) {
+            updates.stage.set(UpdateStage::UpToDate(current));
+            return;
+        }
+        prompt_for_update(UpdatePromptOptions::default().locale(locale().to_string())).await;
+        // On the desktops the presenter showed the update (`Available`);
+        // elsewhere the system's alert asked and is done.
+        if updates.stage.get() == UpdateStage::Checking {
+            updates.close();
+        }
+    });
+}
+
+/// The version of the newest release, from its `latest.json`.
+async fn latest_version() -> Result<String, String> {
+    let mut request = HttpRequest::get(UPDATE_MANIFEST);
+    request.cache = HttpCache::NoStore;
+    let response = fetch(request).await?;
+    if !response.ok() {
+        return Err(format!("HTTP {}", response.status()));
+    }
+    let manifest: nsh_core::JsonValue =
+        serde_json::from_slice(&response.body).map_err(|e| e.to_string())?;
+    manifest
+        .get("version")
+        .and_then(|v| v.as_str())
+        .map(str::to_owned)
+        .ok_or_else(|| "latest.json: no \"version\"".to_owned())
+}
+
+/// Whether `latest` is a later version than `current` (`1.0.10` after
+/// `1.0.9`; a pre-release or build suffix is ignored).
+fn is_newer(latest: &str, current: &str) -> bool {
+    fn parts(version: &str) -> Vec<u64> {
+        let core = version.trim().trim_start_matches('v');
+        let core = core.split(['-', '+']).next().unwrap_or_default();
+        core.split('.').map(|p| p.parse().unwrap_or(0)).collect()
+    }
+    let (latest, current) = (parts(latest), parts(current));
+    for i in 0..latest.len().max(current.len()) {
+        let (a, b) = (
+            latest.get(i).copied().unwrap_or(0),
+            current.get(i).copied().unwrap_or(0),
+        );
+        if a != b {
+            return a > b;
+        }
+    }
+    false
+}
+
+/// Install Update: downloads the update with its progress, then installs
+/// it and restarts; where the app cannot install itself, opens its page.
+fn install_update(updates: Updates) {
+    let Some(prompt) = updates.prompt.get() else {
+        updates.close();
+        return;
+    };
+    if !prompt.can_install {
+        updates.close();
+        spawn(async move {
+            prompt.open_url().await;
+        });
+        return;
+    }
+    let stage = updates.stage;
+    stage.set(UpdateStage::Downloading(0, None));
+    spawn(async move {
+        let downloaded = prompt
+            .download(move |received, total| stage.set(UpdateStage::Downloading(received, total)))
+            .await;
+        if let Err(error) = downloaded {
+            stage.set(UpdateStage::InstallFailed(error));
+            return;
+        }
+        stage.set(UpdateStage::Installing);
+        if let Err(error) = prompt.install_and_restart().await {
+            stage.set(UpdateStage::InstallFailed(error));
+        }
+    });
+}
+
+/// `bytes` in megabytes, as the download's progress says it.
+fn megabytes(bytes: u64) -> String {
+    format!("{:.1} MB", bytes as f64 / 1_000_000.0)
+}
+
+/// The app's update dialog, in the look of [`custom_dialog`]: a card on the
+/// scrim with what the check found and what one can do about it. A press on
+/// the scrim, Escape or the back button closes it, but not while the update
+/// downloads or installs.
+fn update_dialog(updates: Updates) -> impl IntoElement {
+    let stage = updates.stage;
+    let open = move || {
+        !matches!(stage.get(), UpdateStage::Idle | UpdateStage::Checking)
+    };
+    let cancel = move || {
+        if !updates.busy() {
+            updates.close();
+        }
+    };
+    when(open, move || {
+        dialog()
+            .animation(ModalAnimation::Fade)
+            .on_cancel(cancel)
+            .child(
+                view()
+                    .flex_1()
+                    .items_center()
+                    .justify_center()
+                    .p_6()
+                    .child(
+                        view()
+                            .absolute()
+                            .top_0()
+                            .right_0()
+                            .bottom_0()
+                            .left_0()
+                            .bg(colors::SCRIM)
+                            .on_press(cancel),
+                    )
+                    .child(
+                        view()
+                            .w_full()
+                            .max_w(px(400.0))
+                            .gap_3()
+                            .p(px(20.0))
+                            .bg(colors::SURFACE)
+                            .rounded(px(radius::CARD))
+                            .border_curve(BorderCurve::Continuous)
+                            .border_1()
+                            .border_color(colors::BORDER)
+                            .finish(Finish::Card)
+                            .child(dynamic(move || update_dialog_body(updates))),
+                    ),
+            )
+    })
+}
+
+/// What the update dialog says at its stage: a title, a message, and the
+/// notes, the progress or the buttons.
+fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
+    let title = |said: String| {
+        text(said)
+            .text_size(px(17.0))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(colors::TEXT)
+            .into_element()
+    };
+    let message = |said: String| {
+        text(said)
+            .text_size(px(14.0))
+            .line_height(px(20.0))
+            .text_color(colors::MUTED)
+            .into_element()
+    };
+    let ok = || {
+        view()
+            .flex_row()
+            .justify_end()
+            .pt_2()
+            .child(button("update.ok", ButtonVariant::Accent, move || {
+                updates.close()
+            }))
+            .into_element()
+    };
+    match updates.stage.get() {
+        UpdateStage::Idle | UpdateStage::Checking => Vec::new(),
+        UpdateStage::UpToDate(version) => vec![
+            title(t!("update.up_to_date_title")),
+            message(t!("update.up_to_date_message", name = app_name(), version = version)),
+            ok(),
+        ],
+        UpdateStage::Development(latest) => vec![
+            title(t!("update.development_title")),
+            message(match latest {
+                Some(latest) => t!("update.development_latest", version = latest),
+                None => t!("update.development_message"),
+            }),
+            ok(),
+        ],
+        UpdateStage::CheckFailed(error) => vec![
+            title(t!("update.check_failed_title")),
+            message(t!("update.check_failed_message")),
+            message(error),
+            ok(),
+        ],
+        UpdateStage::InstallFailed(error) => vec![
+            title(t!("update.install_failed_title")),
+            message(error),
+            ok(),
+        ],
+        UpdateStage::Available => {
+            let Some(prompt) = updates.prompt.get() else {
+                return Vec::new();
+            };
+            let notes = prompt
+                .notes
+                .clone()
+                .map(|notes| notes.trim().to_owned())
+                .filter(|notes| !notes.is_empty());
+            let install_label = if prompt.can_install {
+                "update.install"
+            } else {
+                "update.download"
+            };
+            let mut body = vec![
+                title(t!("update.available_title", version = prompt.version)),
+                message(t!(
+                    "update.available_message",
+                    name = prompt.app_name,
+                    version = prompt.version,
+                    current = prompt.current_version
+                )),
+            ];
+            if let Some(notes) = notes {
+                body.push(
+                    inset()
+                        .max_h(px(200.0))
+                        .child(
+                            scroll().child(
+                                text(notes)
+                                    .p(px(12.0))
+                                    .text_size(px(13.0))
+                                    .line_height(px(19.0))
+                                    .text_color(colors::TEXT),
+                            ),
+                        )
+                        .into_element(),
+                );
+            }
+            let skip = prompt.clone();
+            body.push(
+                view()
+                    .flex_row()
+                    .items_center()
+                    .gap_2()
+                    .pt_2()
+                    .child(button("update.skip", ButtonVariant::Secondary, move || {
+                        skip.skip();
+                        updates.close();
+                    }))
+                    .child(view().flex_1())
+                    .child(button("update.later", ButtonVariant::Secondary, move || {
+                        updates.close()
+                    }))
+                    .child(button(install_label, ButtonVariant::Accent, move || {
+                        install_update(updates)
+                    }))
+                    .into_element(),
+            );
+            body
+        }
+        UpdateStage::Downloading(received, total) => {
+            let value = total
+                .filter(|total| *total > 0)
+                .map(|total| received as f32 / total as f32 * 100.0);
+            let label = match total {
+                Some(total) => t!(
+                    "update.progress",
+                    received = megabytes(received),
+                    total = megabytes(total)
+                ),
+                None => megabytes(received),
+            };
+            vec![
+                title(t!("update.downloading_title")),
+                progress()
+                    .value(value.unwrap_or(0.0))
+                    .indeterminate(value.is_none())
+                    .track_style(|s| s.h(px(6.0)).rounded_full().overflow_hidden().bg(colors::TRACK))
+                    .indicator_style(move |s| match value {
+                        Some(_) => s.h_full().rounded_full().bg(colors::ACCENT_FILL),
+                        None => s.h_full().rounded_full().w(px(0.0)),
+                    })
+                    .into_element(),
+                text(label)
+                    .tabular_nums()
+                    .text_size(px(12.0))
+                    .text_color(colors::MUTED)
+                    .into_element(),
+            ]
+        }
+        UpdateStage::Installing => vec![
+            title(t!("update.installing_title")),
+            message(t!("update.installing_message")),
+        ],
+    }
+}
+
+/// The app's name, as its package gives it.
+fn app_name() -> String {
+    app_info()
+        .and_then(|info| info.name)
+        .unwrap_or_else(|| "demo-nsh".to_owned())
 }
 
 /// A row with a label (a key) on the left and a quieter value on the right.
@@ -1218,4 +1656,21 @@ fn info_row(
                 .tabular_nums()
                 .text_color(colors::MUTED),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_newer;
+
+    #[test]
+    fn versions_compare_by_number() {
+        assert!(is_newer("1.0.3", "1.0.2"));
+        assert!(is_newer("1.0.10", "1.0.9"));
+        assert!(is_newer("v2.0", "1.9.9"));
+        assert!(!is_newer("1.0.3", "1.0.3"));
+        assert!(!is_newer("1.0.2", "1.0.3"));
+        assert!(!is_newer("1.0.3-beta", "1.0.3"));
+        // A run without a version (unknown) is behind any release.
+        assert!(is_newer("1.0.3", ""));
+    }
 }

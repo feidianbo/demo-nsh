@@ -85,3 +85,25 @@ settings:
   version_dev: Development build
   updates: Software update
   check_updates: Check for Updates
+
+update:
+  checking: Checking…
+  ok: OK
+  up_to_date_title: You're up to date
+  up_to_date_message: "%{name} %{version} is the newest version available."
+  development_title: Development builds don't update
+  development_message: This is a development run (nsh run or cargo run); app updates only work in a packaged, installed build.
+  development_latest: "This is a development run (nsh run or cargo run); app updates only work in a packaged, installed build. The newest version on GitHub is %{version}."
+  check_failed_title: Couldn't check for updates
+  check_failed_message: The update information could not be retrieved. Check your connection and try again.
+  available_title: "Version %{version} is available"
+  available_message: "%{name} %{version} is out — you have %{current}."
+  skip: Skip This Version
+  later: Remind Me Later
+  install: Install Update
+  download: Download
+  downloading_title: Downloading update…
+  progress: "%{received} of %{total}"
+  installing_title: Installing update…
+  installing_message: The app restarts when it's done.
+  install_failed_title: Update failed
