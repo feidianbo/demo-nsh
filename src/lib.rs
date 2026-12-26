@@ -1239,12 +1239,12 @@ fn update_row(updates: Updates) -> impl IntoElement {
 
 // --- App updates -----------------------------------------------------------
 
-/// The manifest the packaged updater checks (`nsh.json`
-/// `"updater": { "github" }`, as `nsh-updater` names it): read here only to
-/// tell the user the outcome; what installs is still checked by NSH
-/// (signature, version, SHA-256).
+/// The manifest the packaged updater checks (`nsh.json` `"updater": { "url" }`):
+/// the newest GitHub Release's `latest.json` through the gh-proxy.com mirror
+/// in mainland China. Read here only to tell the user the outcome; what
+/// installs is still checked by NSH (signature, version, SHA-256).
 const UPDATE_MANIFEST: &str =
-    "https://github.com/feidianbo/demo-nsh/releases/latest/download/latest.json";
+    "https://gh-proxy.com/https://github.com/feidianbo/demo-nsh/releases/latest/download/latest.json";
 
 /// Where an update check is: what [`update_dialog`] shows.
 #[derive(Debug, Clone, PartialEq)]

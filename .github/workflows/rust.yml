@@ -329,8 +329,10 @@ jobs:
         with:
           version: ${{ env.NSH_VERSION }}
 
-      # 应用更新的清单：已安装的应用读取最新 Release 的 latest.json。
-      # 压缩包地址指向本 Release 自己的 releases/download/<tag>，发布更新的版本后也不会失效。
+      # 应用更新的清单：已安装的应用经国内镜像 gh-proxy.com 读取最新 Release 的 latest.json
+      # （nsh.json 的 updater.url）。Release 本身照常发布在 GitHub 上。
+      # 压缩包地址指向本 Release 自己的 releases/download/<tag>（同样经镜像下载），
+      # 发布更新的版本后也不会失效；下载内容由清单签名和 sha256 校验，镜像无法篡改。
       # 配了 NSH_UPDATE_KEY（nsh keygen 生成的 .secret 文件内容）就签名，写出 latest.json.sig。
       - name: nsh update-manifest
         env:
@@ -339,7 +341,7 @@ jobs:
           shopt -s nullglob
           archives=(dist/"$APP_NAME"-[0-9]*)
           (( ${#archives[@]} )) || { echo "::error::没有找到更新压缩包"; exit 1; }
-          args=(--base-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" --out dist)
+          args=(--base-url "https://gh-proxy.com/https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" --out dist)
           if [[ -n "$NSH_UPDATE_KEY" ]]; then
             printf '%s\n' "$NSH_UPDATE_KEY" > "$RUNNER_TEMP/update.secret"
             args+=(--key "$RUNNER_TEMP/update.secret")
