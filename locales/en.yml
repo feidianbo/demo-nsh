@@ -21,6 +21,26 @@ home:
   layout: Layout
   layout_desktop: Desktop sidebar
   layout_phone: Phone tabs
+  start_title: Getting started
+  start_subtitle: From an empty folder to installers for every platform, in four steps.
+  step_install: Install the nsh command-line tool
+  step_run: Run it here with nsh run
+  step_test: Test it headless with nsh test
+  step_package: Ship it with nsh package
+  targets_title: Package targets
+  targets_subtitle: What nsh package writes for each platform.
+  format_android: An APK
+  format_ios: An IPA
+  format_macos: "A .app bundle"
+  format_windows: "An .exe and a .zip"
+  format_linux: "A .tar.gz archive"
+  format_web: A static site
+  changes_title: Recent changes
+  changes_subtitle: What each release changed.
+  change_106: Android packages signed with the release key
+  change_105: Medium-sized buttons
+  change_104: Updates through a mirror in mainland China
+  change_103: An update dialog in the app's own look
 
 discover:
   subtitle: Tap a row — the list is a native scroller.

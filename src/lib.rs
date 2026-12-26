@@ -649,8 +649,114 @@ fn home_page(count: Signal<u32>, desktop: bool) -> impl IntoElement {
                                     "home.layout_phone"
                                 }),
                             )),
+                    ))
+                    .child(card(
+                        "home.start_title",
+                        "home.start_subtitle",
+                        rows().children(
+                            GETTING_STARTED
+                                .iter()
+                                .enumerate()
+                                .map(|(index, &key)| step_row(index == 0, index + 1, key)),
+                        ),
+                    ))
+                    .child(card(
+                        "home.targets_title",
+                        "home.targets_subtitle",
+                        rows().children(TARGETS.iter().enumerate().map(
+                            |(index, &(platform, format))| {
+                                pair_row(index == 0, platform, tr(format))
+                            },
+                        )),
+                    ))
+                    .child(card(
+                        "home.changes_title",
+                        "home.changes_subtitle",
+                        rows().children(CHANGES.iter().enumerate().map(
+                            |(index, &(version, change))| {
+                                pair_row(index == 0, tr(change), version)
+                            },
+                        )),
                     )),
             ),
+        )
+}
+
+/// Home's "getting started" steps, by key, in order.
+const GETTING_STARTED: [&str; 4] = [
+    "home.step_install",
+    "home.step_run",
+    "home.step_test",
+    "home.step_package",
+];
+
+/// What `nsh package` writes for each target: the platform's name (the same
+/// in every language) and the key of what it gets.
+const TARGETS: [(&str, &str); 6] = [
+    ("Android", "home.format_android"),
+    ("iOS", "home.format_ios"),
+    ("macOS", "home.format_macos"),
+    ("Windows", "home.format_windows"),
+    ("Linux", "home.format_linux"),
+    ("Web", "home.format_web"),
+];
+
+/// The latest releases, newest first: the version, and the key of what
+/// changed.
+const CHANGES: [(&str, &str); 4] = [
+    ("1.0.6", "home.change_106"),
+    ("1.0.5", "home.change_105"),
+    ("1.0.4", "home.change_104"),
+    ("1.0.3", "home.change_103"),
+];
+
+/// A numbered step: its number on a green tint, then its text (a key).
+fn step_row(first: bool, number: usize, key: &'static str) -> impl IntoElement {
+    row(first)
+        .child(
+            view()
+                .size(px(24.0))
+                .rounded(px(12.0))
+                .items_center()
+                .justify_center()
+                .bg(tints::ACCENT)
+                .child(
+                    text(move || number.to_string())
+                        .text_size(px(13.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .tabular_nums()
+                        .text_color(colors::ACCENT),
+                ),
+        )
+        .child(
+            text(tr(key))
+                .flex_1()
+                .text_size(px(15.0))
+                .text_color(colors::TEXT),
+        )
+}
+
+/// A row with a label on the left and a quieter value on the right, both
+/// any text (not keys).
+fn pair_row(
+    first: bool,
+    label: impl IntoReactive<SharedString>,
+    value: impl IntoReactive<SharedString>,
+) -> impl IntoElement {
+    row(first)
+        .justify_between()
+        .gap_4()
+        .child(
+            text(label)
+                .flex_1()
+                .text_size(px(15.0))
+                .text_color(colors::TEXT),
+        )
+        .child(
+            text(value)
+                .text_size(px(15.0))
+                .tabular_nums()
+                .text_color(colors::MUTED),
         )
 }
 

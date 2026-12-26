@@ -21,6 +21,26 @@ home:
   layout: レイアウト
   layout_desktop: デスクトップのサイドバー
   layout_phone: スマートフォンのタブ
+  start_title: はじめに
+  start_subtitle: 空のフォルダーから各プラットフォームのインストーラーまで、4 ステップ。
+  step_install: nsh コマンドラインツールをインストール
+  step_run: nsh run で手元で実行
+  step_test: nsh test でヘッドレステスト
+  step_package: nsh package でパッケージ化
+  targets_title: パッケージの出力
+  targets_subtitle: nsh package が各プラットフォーム向けに書き出すもの。
+  format_android: APK
+  format_ios: IPA
+  format_macos: ".app バンドル"
+  format_windows: ".exe と .zip"
+  format_linux: ".tar.gz アーカイブ"
+  format_web: 静的サイト
+  changes_title: 最近の更新
+  changes_subtitle: 各リリースの変更点。
+  change_106: Android パッケージを正式な鍵で署名
+  change_105: ボタンを中サイズに
+  change_104: 中国本土のミラー経由で更新
+  change_103: アプリ独自の見た目の更新ダイアログ
 
 discover:
   subtitle: 行をタップしてください。リストはネイティブのスクロールビューです。

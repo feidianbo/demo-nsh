@@ -21,6 +21,26 @@ home:
   layout: 布局
   layout_desktop: 桌面侧边栏
   layout_phone: 手机标签栏
+  start_title: 快速上手
+  start_subtitle: 从一个空目录到各平台的安装包，只要四步。
+  step_install: 安装 nsh 命令行工具
+  step_run: 用 nsh run 在本机运行
+  step_test: 用 nsh test 做无头测试
+  step_package: 用 nsh package 打包发布
+  targets_title: 打包目标
+  targets_subtitle: nsh package 为每个平台生成的文件。
+  format_android: APK 安装包
+  format_ios: IPA 安装包
+  format_macos: ".app 应用"
+  format_windows: ".exe 与 .zip"
+  format_linux: ".tar.gz 压缩包"
+  format_web: 静态网站
+  changes_title: 最近更新
+  changes_subtitle: 每个版本改了什么。
+  change_106: 安卓包改用正式签名
+  change_105: 按钮改为适中尺寸
+  change_104: 更新改走国内镜像
+  change_103: nsh 风格的更新对话框
 
 discover:
   subtitle: 点一行试试——列表是原生滚动视图。
