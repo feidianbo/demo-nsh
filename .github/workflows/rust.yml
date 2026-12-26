@@ -26,8 +26,9 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   APP_NAME: demo-nsh
-  # 与 Cargo.toml 里的 nsh-* 0.11 依赖保持一致
-  NSH_VERSION: "0.11"
+  # 必须与 Cargo.lock 里锁定的 nsh-* 版本完全一致（nsh 会拒绝为其他版本构建的依赖）。
+  # 升级时两边一起改：cargo update -p nsh-core ...，再改这里。
+  NSH_VERSION: "0.11.0"
 
 defaults:
   run:
