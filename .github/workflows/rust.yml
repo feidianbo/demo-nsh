@@ -2,19 +2,16 @@ name: Build & Package
 
 # 用 nsh 为各平台打包 demo-nsh（Rust 应用：nsh.json 里有 "root"）。
 # 目前暂时只启用 Android，macOS / Windows / Linux / Web 四个 job 已注释。
-# - push / PR 到 main：测试 + 打包，产物作为 Actions artifact 上传
-# - 推送 v* 标签：额外创建 GitHub Release，附上各平台安装包，
+# - 只有推送 v* 标签才会构建：测试 + 打包，再创建 GitHub Release，附上各平台安装包，
 #   以及应用更新用的压缩包和清单 latest.json（nsh.json 的 "updater"）
-# - 也可以在 Actions 页面手动触发（workflow_dispatch）
+# - 向 main 提交或推送、开 PR 都不会触发构建
+# - 也可以在 Actions 页面手动触发（workflow_dispatch）：只测试和打包，不发布 Release
 #
 # 发布新版本：先把 nsh.json 的 "version" 改大（semver），再推送同名标签 v<version>。
 
 on:
   push:
-    branches: ["main"]
     tags: ["v*"]
-  pull_request:
-    branches: ["main"]
   workflow_dispatch:
 
 concurrency:
