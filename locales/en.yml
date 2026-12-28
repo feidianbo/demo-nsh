@@ -47,6 +47,7 @@ home:
   status_unpaid: Unpaid
   status_canceled: Canceled
   status_refund: Refunded
+  change_1013: The bottom tab highlight covers the icon and label together
   change_1012: A data list on Home
   change_1011: Updates show checking, downloading and installing as text
   change_1010: Update prompts on phones use the app's own dialog

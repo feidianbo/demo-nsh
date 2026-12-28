@@ -47,6 +47,7 @@ home:
   status_unpaid: 待支付
   status_canceled: 已取消
   status_refund: 已退款
+  change_1013: 底部导航栏的选中背景覆盖图标和文字
   change_1012: 首页加入数据列表
   change_1011: 更新时分步提示检查、下载和安装，进行中以文字代替按钮
   change_1010: 手机上的更新提示改用应用自己的对话框

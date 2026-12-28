@@ -248,7 +248,8 @@ fn desktop_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
 // --- Navigation -----------------------------------------------------------
 
 /// A phone bottom tab bar: one pressable tab per destination, the selected
-/// one on a green tint, resting above the home indicator.
+/// one on a green tint behind its icon and label, resting above the home
+/// indicator.
 fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
     view()
         .flex_row()
@@ -264,8 +265,6 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                 .flex_col()
                 .items_center()
                 .justify_center()
-                .gap_1()
-                .py_2()
                 .role(AccessibilityRole::Tab)
                 .accessibility_state(move || AccessibilityState {
                     selected: active(),
@@ -274,11 +273,12 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                 .on_press(move || tab.set(index))
                 .child(
                     view()
-                        .h(px(28.0))
+                        .flex_col()
+                        .items_center()
+                        .gap_1()
+                        .py_2()
                         .px_4()
                         .rounded(px(14.0))
-                        .items_center()
-                        .justify_center()
                         .bg(move || {
                             if active() {
                                 tints::ACCENT
@@ -286,20 +286,20 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                                 AdaptiveColor::TRANSPARENT
                             }
                         })
-                        .child(text(item.icon).text_size(px(18.0))),
-                )
-                .child(
-                    text(tr(item.title))
-                        .text_size(px(11.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .style_when(active, |s| s.font_weight(FontWeight::SEMIBOLD))
-                        .text_color(move || {
-                            if active() {
-                                colors::TEXT
-                            } else {
-                                colors::MUTED
-                            }
-                        }),
+                        .child(text(item.icon).text_size(px(18.0)))
+                        .child(
+                            text(tr(item.title))
+                                .text_size(px(11.0))
+                                .font_weight(FontWeight::MEDIUM)
+                                .style_when(active, |s| s.font_weight(FontWeight::SEMIBOLD))
+                                .text_color(move || {
+                                    if active() {
+                                        colors::TEXT
+                                    } else {
+                                        colors::MUTED
+                                    }
+                                }),
+                        ),
                 )
         }))
 }
@@ -720,7 +720,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 10] = [
+const CHANGES: [(&str, &str); 11] = [
+    ("1.0.13", "home.change_1013"),
     ("1.0.12", "home.change_1012"),
     ("1.0.11", "home.change_1011"),
     ("1.0.10", "home.change_1010"),
