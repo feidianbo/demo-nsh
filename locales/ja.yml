@@ -37,6 +37,17 @@ home:
   format_web: 静的サイト
   changes_title: 最近の更新
   changes_subtitle: 各リリースの変更点。
+  data_title: データ一覧
+  data_subtitle: テスト用のデータ。スマートフォンでもデスクトップでも同じ並びです。
+  data_name: 名前
+  data_status: 状態
+  data_value: 金額
+  status_done: 完了
+  status_pending: 処理中
+  status_unpaid: 未払い
+  status_canceled: キャンセル
+  status_refund: 返金済み
+  change_1012: ホームにデータ一覧を追加
   change_1011: 更新の確認・ダウンロード・インストールを文字で表示
   change_1010: スマートフォンの更新通知をアプリ独自のダイアログに
   change_109: 最近の更新に 1.0.7 以降の版を追加

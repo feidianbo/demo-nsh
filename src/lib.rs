@@ -683,6 +683,17 @@ fn home_page(count: Signal<u32>, desktop: bool) -> impl IntoElement {
                                 pair_row(index == 0, tr(change), version)
                             },
                         )),
+                    ))
+                    .child(card(
+                        "home.data_title",
+                        "home.data_subtitle",
+                        rows()
+                            .child(column_header(true))
+                            .children(RECORDS.iter().enumerate().map(
+                                |(index, &(name, status, value))| {
+                                    record_row(index == 0, name, status, value)
+                                },
+                            )),
                     )),
             ),
         )
@@ -709,7 +720,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 9] = [
+const CHANGES: [(&str, &str); 10] = [
+    ("1.0.12", "home.change_1012"),
     ("1.0.11", "home.change_1011"),
     ("1.0.10", "home.change_1010"),
     ("1.0.9", "home.change_109"),
@@ -794,6 +806,83 @@ fn discover_page(selected: Signal<usize>, desktop: bool) -> impl IntoElement {
                         )
                     })),
                 ))),
+        )
+}
+
+/// The test data on Home's data list: a name, the key of its status and a
+/// value (already formatted).
+const RECORDS: [(&str, &str, &str); 8] = [
+    ("A-1024", "home.status_done", "1,280.00"),
+    ("A-1025", "home.status_pending", "356.50"),
+    ("A-1026", "home.status_unpaid", "89.90"),
+    ("A-1027", "home.status_canceled", "0.00"),
+    ("A-1028", "home.status_done", "4,520.00"),
+    ("A-1029", "home.status_pending", "1,099.00"),
+    ("A-1030", "home.status_done", "268.00"),
+    ("A-1031", "home.status_refund", "640.00"),
+];
+
+/// The widths of the data list's status and value columns, so the rows line
+/// up under their headings.
+const STATUS_COLUMN: f32 = 72.0;
+const VALUE_COLUMN: f32 = 88.0;
+
+/// The headings of Home's data list: name, status and value.
+fn column_header(first: bool) -> impl IntoElement {
+    row(first)
+        .child(
+            text(tr("home.data_name"))
+                .flex_1()
+                .text_size(px(13.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(colors::FAINT),
+        )
+        .child(
+            text(tr("home.data_status"))
+                .w(px(STATUS_COLUMN))
+                .text_size(px(13.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(colors::FAINT),
+        )
+        .child(
+            text(tr("home.data_value"))
+                .w(px(VALUE_COLUMN))
+                .text_size(px(13.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(colors::FAINT)
+                .text_end(),
+        )
+}
+
+/// One record of Home's data list: its name, its status (a key) and its value.
+fn record_row(
+    first: bool,
+    name: &'static str,
+    status: &'static str,
+    value: &'static str,
+) -> impl IntoElement {
+    row(first)
+        .child(
+            text(name.to_owned())
+                .flex_1()
+                .text_size(px(15.0))
+                .tabular_nums()
+                .text_color(colors::TEXT),
+        )
+        .child(
+            text(tr(status))
+                .w(px(STATUS_COLUMN))
+                .text_size(px(14.0))
+                .text_color(colors::MUTED),
+        )
+        .child(
+            text(value.to_owned())
+                .w(px(VALUE_COLUMN))
+                .text_size(px(15.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .tabular_nums()
+                .text_color(colors::TEXT)
+                .text_end(),
         )
 }
 

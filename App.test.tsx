@@ -34,6 +34,17 @@ test("phone: the counter reacts to taps", async () => {
   expect(app.texts()).toContain("0");
 });
 
+test("phone: Home lists the test data", async () => {
+  const app = await open(".");
+
+  expect(app.texts()).toContain("Data list");
+  expect(app.texts()).toContain("Name");
+  expect(app.texts()).toContain("Amount");
+  expect(app.texts()).toContain("A-1024");
+  expect(app.texts()).toContain("1,280.00");
+  expect(app.texts()).toContain("Refunded");
+});
+
 test("phone: choosing a row highlights it", async () => {
   const app = await open(".");
 

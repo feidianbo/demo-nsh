@@ -37,6 +37,17 @@ home:
   format_web: A static site
   changes_title: Recent changes
   changes_subtitle: What each release changed.
+  data_title: Data list
+  data_subtitle: Some test data, laid out the same on a phone and a desktop.
+  data_name: Name
+  data_status: Status
+  data_value: Amount
+  status_done: Done
+  status_pending: Pending
+  status_unpaid: Unpaid
+  status_canceled: Canceled
+  status_refund: Refunded
+  change_1012: A data list on Home
   change_1011: Updates show checking, downloading and installing as text
   change_1010: Update prompts on phones use the app's own dialog
   change_109: Recent changes list the releases since 1.0.7

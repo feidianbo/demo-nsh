@@ -37,6 +37,17 @@ home:
   format_web: 静态网站
   changes_title: 最近更新
   changes_subtitle: 每个版本改了什么。
+  data_title: 数据列表
+  data_subtitle: 一组测试数据，手机和桌面上同样的排版。
+  data_name: 名称
+  data_status: 状态
+  data_value: 金额
+  status_done: 已完成
+  status_pending: 处理中
+  status_unpaid: 待支付
+  status_canceled: 已取消
+  status_refund: 已退款
+  change_1012: 首页加入数据列表
   change_1011: 更新时分步提示检查、下载和安装，进行中以文字代替按钮
   change_1010: 手机上的更新提示改用应用自己的对话框
   change_109: 最近更新补上 1.0.7 之后的版本
