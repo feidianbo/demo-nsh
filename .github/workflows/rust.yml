@@ -318,6 +318,9 @@ jobs:
     steps:
       # nsh update-manifest 从 nsh.json 读应用的 id 和版本
       - uses: actions/checkout@v7
+        with:
+          # 生成发布说明要读上一标签和两标签之间的提交
+          fetch-depth: 0
 
       - uses: actions/download-artifact@v8
         with:
@@ -355,7 +358,14 @@ jobs:
           rm -f "$RUNNER_TEMP/update.secret"
           cat dist/latest.json
 
+      # 发布说明：按 .github/release-notes/template.md 渲染，结构参照 Orca 的发行版说明。
+      # 简介和亮点来自 locales/zh.yml 的 change_<版本号>（或 .github/release-notes/<tag>.md），
+      # 最近版本和更新内容由脚本从仓库文件与提交历史生成。
+      - name: 生成发布说明
+        run: python3 .github/scripts/release_notes.py "$GITHUB_REF_NAME" > release-notes.md
+
       - uses: softprops/action-gh-release@v3
         with:
           files: dist/*
+          body_path: release-notes.md
           generate_release_notes: true
