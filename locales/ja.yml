@@ -48,6 +48,7 @@ home:
   status_canceled: キャンセル
   status_refund: 返金済み
   change_1013: 下部タブの選択背景をアイコンとラベル全体に
+  change_1015: 下部ツールバーを浮動・角丸・ガラス調に。更新確認のタイムアウトとキャンセル、ダウンロード進捗を表示
   change_1014: リリースノートを Orca のリリースと同じ構成で自動生成
   change_1012: ホームにデータ一覧を追加
   change_1011: 更新の確認・ダウンロード・インストールを文字で表示
@@ -139,6 +140,9 @@ update:
   development_latest: "これは開発実行（nsh run または cargo run）です。アプリのアップデートはパッケージからインストールしたビルドでのみ使えます。GitHub の最新バージョンは %{version} です。"
   check_failed_title: アップデートを確認できませんでした
   check_failed_message: アップデート情報を取得できませんでした。ネットワークを確認して、もう一度お試しください。
+  check_timeout_message: 接続がタイムアウトしました。ネットワークを確認してもう一度お試しください。
+  download_timeout_message: ダウンロードがタイムアウトしました。ネットワークを確認してもう一度お試しください。
+  cancel: キャンセル
   available_title: "新しいバージョン %{version} があります"
   available_message: "%{name} %{version} が公開されました（現在のバージョンは %{current}）。"
   skip: このバージョンをスキップ
@@ -148,6 +152,7 @@ update:
   downloading_title: アップデートをダウンロード中…
   downloading_message: "%{name} %{version} をダウンロードしています。完了するまでアプリを閉じないでください。"
   progress: "%{received} / %{total}"
+  progress_percent: "%{percent}%（%{received} / %{total}）"
   installing_title: アップデートをインストール中…
   installing_message: 完了するとアプリが再起動します。
   install_failed_title: アップデートに失敗しました

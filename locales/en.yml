@@ -48,6 +48,7 @@ home:
   status_canceled: Canceled
   status_refund: Refunded
   change_1013: The bottom tab highlight covers the icon and label together
+  change_1015: The bottom toolbar is now floating, rounded and glassy; update checks time out and cancel, and download progress shows in the window
   change_1014: Release notes generated in the structure of Orca's releases
   change_1012: A data list on Home
   change_1011: Updates show checking, downloading and installing as text
@@ -139,6 +140,9 @@ update:
   development_latest: "This is a development run (nsh run or cargo run); app updates only work in a packaged, installed build. The newest version on GitHub is %{version}."
   check_failed_title: Couldn't check for updates
   check_failed_message: The update information could not be retrieved. Check your connection and try again.
+  check_timeout_message: The connection timed out. Check your network and try again.
+  download_timeout_message: The download timed out. Check your network and try again.
+  cancel: Cancel
   available_title: "Version %{version} is available"
   available_message: "%{name} %{version} is out — you have %{current}."
   skip: Skip This Version
@@ -148,6 +152,7 @@ update:
   downloading_title: Downloading update…
   downloading_message: "Downloading %{name} %{version}. Keep the app open until it finishes."
   progress: "%{received} of %{total}"
+  progress_percent: "%{percent}% (%{received} of %{total})"
   installing_title: Installing update…
   installing_message: The app restarts when it's done.
   install_failed_title: Update failed

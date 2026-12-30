@@ -48,6 +48,7 @@ home:
   status_canceled: 已取消
   status_refund: 已退款
   change_1013: 底部导航栏的选中背景覆盖图标和文字
+  change_1015: 底部工具栏改为浮动圆角玻璃样式，检查更新增加超时与取消，窗口内显示下载进度
   change_1014: 发布说明按 Orca 发行版的结构自动生成
   change_1012: 首页加入数据列表
   change_1011: 更新时分步提示检查、下载和安装，进行中以文字代替按钮
@@ -139,6 +140,9 @@ update:
   development_latest: "这是开发运行（nsh run 或 cargo run），应用更新只在打包安装的版本中可用。GitHub 上的最新版本是 %{version}。"
   check_failed_title: 检查更新失败
   check_failed_message: 无法获取更新信息，请检查网络后再试。
+  check_timeout_message: 连接服务器超时，请检查网络后再试。
+  download_timeout_message: 下载超时，请检查网络后再试。
+  cancel: 取消
   available_title: "发现新版本 %{version}"
   available_message: "%{name} %{version} 已发布，你当前使用的是 %{current}。"
   skip: 跳过此版本
@@ -148,6 +152,7 @@ update:
   downloading_title: 正在下载更新…
   downloading_message: "正在下载 %{name} %{version}，下载完成前请不要关闭应用。"
   progress: "%{received} / %{total}"
+  progress_percent: "%{percent}%（%{received} / %{total}）"
   installing_title: 正在安装更新…
   installing_message: 安装完成后应用会自动重新启动。
   install_failed_title: 更新失败

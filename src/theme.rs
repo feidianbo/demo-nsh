@@ -84,6 +84,32 @@ pub(crate) mod tints {
     pub(crate) const ACCENT: AdaptiveColor = tone(rgb_a(0x3aab0e, 0.11), rgb_a(0x62dc2e, 0.14));
 }
 
+/// Translucent fills for floating glass surfaces.
+pub(crate) mod glass {
+    use super::{AdaptiveColor, BoxShadow, INK, WHITE, drop, rgb_a, ring, tone};
+
+    /// A floating toolbar over the page: the card's white, at 76 % in light
+    /// and 72 % in dark, so the backdrop blur shows through.
+    pub(crate) const BAR: AdaptiveColor = tone(rgb_a(0xffffff, 0.76), rgb_a(0x121615, 0.72));
+    /// The rim of a floating toolbar: a faint ink line in light, a faint
+    /// white line in dark.
+    pub(crate) const BORDER: AdaptiveColor = tone(rgb_a(0x465c53, 0.14), rgb_a(0xd6e8e0, 0.14));
+
+    /// The shadows under a floating toolbar: a soft drop and a bright inner
+    /// rim in light appearance, a darker drop and a faint rim in dark.
+    pub(crate) fn bar_shadows() -> (&'static [BoxShadow], &'static [BoxShadow]) {
+        const LIGHT: &[BoxShadow] = &[
+            drop(4.0, 16.0, rgb_a(INK, 0.10)),
+            ring(0.5, rgb_a(WHITE, 0.55)),
+        ];
+        const DARK: &[BoxShadow] = &[
+            drop(4.0, 16.0, rgb_a(0x000000, 0.35)),
+            ring(0.5, rgb_a(WHITE, 0.08)),
+        ];
+        (LIGHT, DARK)
+    }
+}
+
 /// Corner radii (`theme.json`'s `radius-card`, `radius`, `radius-control`).
 pub(crate) mod radius {
     /// A card.

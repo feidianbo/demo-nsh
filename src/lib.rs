@@ -24,16 +24,19 @@
 //! in a closure ([`tr`]), so a new language changes it in place.
 
 mod theme;
+mod update_net;
+
+use std::time::Duration;
 
 use nsh_base::{AlertDialogInput, AlertDialogOptions, alert_dialog, dialog, progress};
 use nsh_core::{
-    Bounds, Points,
-    platform::{HttpCache, HttpRequest, Locale, Os},
+    Bounds, GlassEffect, Points,
+    platform::{Locale, Os},
     prelude::*,
     runtime::{UpdatePrompt, UpdatePromptOptions, prompt_for_update, set_update_presenter},
     t,
 };
-use theme::{Finish, Finished, colors, motion, radius, tints};
+use theme::{Finish, Finished, colors, glass, motion, radius, tints};
 
 /// The app's UI set (`nsh.json` `"rust"`): what a TSX entry may import from
 /// `demo-nsh/native` (`README.md`, "Adding a TSX entry").
@@ -178,9 +181,11 @@ pub fn App() -> impl IntoElement {
 
 // --- The two shells -------------------------------------------------------
 
-/// The phone layout: content above a bottom tab bar, inside the safe area.
+/// The phone layout: content above a floating glass tab bar, inside the safe
+/// area. The bar floats over the content with a gap below it.
 fn phone_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
     view()
+        .relative()
         .flex_1()
         .flex_col()
         .bg(colors::BACKGROUND)
@@ -191,9 +196,22 @@ fn phone_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
                 .min_h(px(0.0))
                 .px_4()
                 .pt_safe_area()
+                // Leave room for the floating bar: its height plus the gap
+                // under it and the home indicator.
+                .pb_safe_area_plus(px(84.0))
                 .child(body),
         )
-        .child(bottom_tab_bar(tab))
+        .child(
+            view()
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .pointer_events(PointerEvents::BoxNone)
+                .pb_safe_area_plus(px(8.0))
+                .px_4()
+                .child(bottom_tab_bar(tab)),
+        )
 }
 
 /// The desktop layout: a sidebar beside a header bar over the content.
@@ -247,17 +265,24 @@ fn desktop_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
 
 // --- Navigation -----------------------------------------------------------
 
-/// A phone bottom tab bar: one pressable tab per destination, the selected
-/// one on a green tint behind its icon and label, resting above the home
-/// indicator.
+/// A phone floating tab bar: one pressable tab per destination on a rounded
+/// frosted-glass capsule, the selected one on a green tint behind its icon
+/// and label, floating above the home indicator.
 fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
+    let (light, dark) = glass::bar_shadows();
     view()
         .flex_row()
-        .pt_1()
-        .border_t_1()
-        .border_t_color(colors::LINE)
-        .bg(colors::SURFACE)
-        .pb_safe_area()
+        .items_center()
+        .gap_1()
+        .p_1()
+        .rounded(px(28.0))
+        .border_curve(BorderCurve::Continuous)
+        .border_1()
+        .border_color(glass::BORDER)
+        .bg(glass::BAR)
+        .backdrop_blur(px(24.0))
+        .glass_effect(GlassEffect::Regular)
+        .adaptive_shadow(light.iter().copied(), dark.iter().copied())
         .children(DESTINATIONS.iter().enumerate().map(|(index, item)| {
             let active = move || tab.get() == index;
             view()
@@ -278,7 +303,7 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                         .gap_1()
                         .py_2()
                         .px_4()
-                        .rounded(px(14.0))
+                        .rounded(px(22.0))
                         .bg(move || {
                             if active() {
                                 tints::ACCENT
@@ -720,7 +745,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 12] = [
+const CHANGES: [(&str, &str); 13] = [
+    ("1.0.15", "home.change_1015"),
     ("1.0.14", "home.change_1014"),
     ("1.0.13", "home.change_1013"),
     ("1.0.12", "home.change_1012"),
@@ -1472,17 +1498,6 @@ fn update_row(updates: Updates) -> impl IntoElement {
 
 // --- App updates -----------------------------------------------------------
 
-/// The manifest the packaged updater checks (`nsh.json` `"updater": { "url" }`):
-/// the newest GitHub Release's `latest.json` through the gh-proxy.com mirror
-/// in mainland China. Read here only to tell the user the outcome; what
-/// installs is still checked by NSH (signature, version, SHA-256).
-const UPDATE_MANIFEST: &str =
-    "https://gh-proxy.com/https://github.com/feidianbo/demo-nsh/releases/latest/download/latest.json";
-
-/// Where a phone downloads an update whose `latest.json` names no package
-/// for it: the newest release's page.
-const RELEASES_PAGE: &str = "https://github.com/feidianbo/demo-nsh/releases/latest";
-
 /// The file in the app's data directory that keeps the version the user
 /// skipped on the phones ([`check_quietly`]); NSH keeps its own elsewhere.
 const SKIPPED_FILE: &str = "skipped-update";
@@ -1500,12 +1515,15 @@ fn asks_itself() -> bool {
 enum Offer {
     /// NSH's prompt (the desktops): it downloads and installs the update.
     Nsh(UpdatePrompt),
-    /// A release the app read itself (the phones): its package downloads in
-    /// the browser, and the system installs it.
+    /// A release the app read itself (the phones): on Android it downloads
+    /// the APK in-app with live progress and hands it to the system installer;
+    /// elsewhere its package or releases page opens in the browser.
     Release {
         version: String,
         current: String,
-        url: String,
+        url: Option<String>,
+        sha256: Option<String>,
+        size: Option<u64>,
     },
 }
 
@@ -1546,7 +1564,12 @@ impl Offer {
 
     /// Whether the app installs it itself (else its package or page opens).
     fn can_install(&self) -> bool {
-        matches!(self, Offer::Nsh(prompt) if prompt.can_install)
+        match self {
+            Offer::Nsh(prompt) => prompt.can_install,
+            Offer::Release {
+                url, sha256, ..
+            } => os() == Os::Android && url.is_some() && sha256.is_some(),
+        }
     }
 
     /// Skip This Version: the next quiet check does not offer it.
@@ -1603,6 +1626,11 @@ struct Updates {
     stage: Signal<UpdateStage>,
     /// The update the check found, and what can be done with it.
     prompt: Stored<Option<Offer>>,
+    /// The check and download in flight, cancelled when the dialog closes.
+    check: Stored<Option<update_net::CheckJob>>,
+    download: Stored<Option<update_net::DownloadJob>>,
+    /// Increased on every close, so a cancelled task cannot write back.
+    generation: Stored<u64>,
 }
 
 impl Updates {
@@ -1613,6 +1641,9 @@ impl Updates {
         let updates = Updates {
             stage: signal(UpdateStage::Idle),
             prompt: stored(None),
+            check: stored(None),
+            download: stored(None),
+            generation: stored(0),
         };
         // Installed from an effect, not the component body: the presenter
         // lives in a signal of the engine, and a body must not write one.
@@ -1643,70 +1674,94 @@ impl Updates {
         )
     }
 
-    /// Whether the dialog may close now: at any stage but a download or an
-    /// install the app runs. Closing it while it checks drops the check.
+    /// Whether the dialog may close now: closing it cancels a running check
+    /// or download, so the dialog is never stuck on a stalled connection.
     fn closable(&self) -> bool {
-        !matches!(
-            self.stage.get(),
-            UpdateStage::Downloading(..) | UpdateStage::Installing
-        )
+        self.stage.get() != UpdateStage::Installing
     }
 
-    /// Closes the dialog.
+    /// Closes the dialog and cancels whatever was in flight.
     fn close(&self) {
+        self.generation.with(|g| *g += 1);
+        if let Some(check) = self.check.with(|slot| slot.take()) {
+            check.cancel();
+        }
+        if let Some(download) = self.download.with(|slot| slot.take()) {
+            download.cancel();
+        }
         self.stage.set(UpdateStage::Idle);
     }
 
     /// Shows the outcome of a check (`stage`), unless the user closed the
     /// dialog while it ran.
-    fn settle(&self, stage: UpdateStage) {
-        if self.stage.get() == UpdateStage::Checking {
+    fn settle(&self, generation: u64, stage: UpdateStage) {
+        if generation == self.generation.get() && self.stage.get() == UpdateStage::Checking {
             self.stage.set(stage);
         }
     }
 }
 
-/// The check the user asked for: reads the newest release, then says the
-/// app is up to date, why the check failed, or offers the update in
-/// [`update_dialog`]: the release itself on the phones, NSH's prompt on the
-/// desktops.
+/// The check the user asked for: reads the newest release with bounded
+/// timeouts, then says the app is up to date, why the check failed, or
+/// offers the update in [`update_dialog`]: the release itself on the phones,
+/// NSH's prompt on the desktops.
 fn check_for_updates(updates: Updates) {
     if updates.busy() {
         return;
     }
     updates.stage.set(UpdateStage::Checking);
-    spawn(async move {
-        let info = app_info();
-        let latest = latest_release().await;
-        let development = info.as_ref().is_none_or(|info| info.development);
-        let current = info.and_then(|info| info.version).unwrap_or_default();
-        let latest = match latest {
-            _ if development => {
-                updates.settle(UpdateStage::Development(latest.ok().map(|r| r.version)));
+    let generation = updates.generation.get();
+    let job = Owner::detached().run(update_net::CheckJob::start);
+    updates.check.replace(Some(job.clone()));
+    // Detached: the task outlives the button that started it. Closing the
+    // dialog cancels it through `updates.check`.
+    Owner::detached().run(|| {
+        spawn(async move {
+            let info = app_info();
+            let latest = job.clone().finish().await;
+            updates.check.with(|slot| {
+                if slot.as_ref().is_some_and(|current| current.same(&job)) {
+                    slot.take();
+                }
+            });
+            let development = info.as_ref().is_none_or(|info| info.development);
+            let current = info.and_then(|info| info.version).unwrap_or_default();
+            let latest = match latest {
+                _ if development => {
+                    updates.settle(
+                        generation,
+                        UpdateStage::Development(latest.ok().map(|r| r.version)),
+                    );
+                    return;
+                }
+                Ok(latest) => latest,
+                Err(error) => {
+                    let detail = match error {
+                        update_net::Failure::Timeout => t!("update.check_timeout_message"),
+                        update_net::Failure::Message(message) => message,
+                    };
+                    updates.settle(generation, UpdateStage::CheckFailed(detail));
+                    return;
+                }
+            };
+            if generation != updates.generation.get() {
                 return;
             }
-            Ok(latest) => latest,
-            Err(error) => {
-                updates.settle(UpdateStage::CheckFailed(error));
+            if !is_newer(&latest.version, &current) {
+                updates.settle(generation, UpdateStage::UpToDate(current));
                 return;
             }
-        };
-        if !is_newer(&latest.version, &current) {
-            updates.settle(UpdateStage::UpToDate(current));
-            return;
-        }
-        if asks_itself() {
+            if asks_itself() {
+                updates.offer(offer_release(latest, current));
+                return;
+            }
+            prompt_for_update(UpdatePromptOptions::default().locale(locale().to_string())).await;
+            // The presenter showed the update (`Available`); else NSH found
+            // nothing to offer.
             if updates.stage.get() == UpdateStage::Checking {
-                updates.offer(latest.offer(current));
+                updates.close();
             }
-            return;
-        }
-        prompt_for_update(UpdatePromptOptions::default().locale(locale().to_string())).await;
-        // The presenter showed the update (`Available`); else NSH found
-        // nothing to offer.
-        if updates.stage.get() == UpdateStage::Checking {
-            updates.close();
-        }
+        })
     });
 }
 
@@ -1721,7 +1776,11 @@ async fn check_quietly(updates: Updates) {
         return;
     }
     let current = info.version.unwrap_or_default();
-    let Ok(latest) = latest_release().await else {
+    let Some(latest) = blocking(update_net::fetch_latest)
+        .await
+        .ok()
+        .and_then(|r| r.ok())
+    else {
         return;
     };
     if !is_newer(&latest.version, &current)
@@ -1730,51 +1789,8 @@ async fn check_quietly(updates: Updates) {
         return;
     }
     if updates.stage.get() == UpdateStage::Idle {
-        updates.offer(latest.offer(current));
+        updates.offer(offer_release(latest, current));
     }
-}
-
-/// The newest release, as its `latest.json` says.
-struct Release {
-    version: String,
-    /// The package for this platform (`platforms["android-aarch64"].url`).
-    url: Option<String>,
-}
-
-impl Release {
-    /// The release as the dialog offers it to a run of version `current`.
-    fn offer(self, current: String) -> Offer {
-        Offer::Release {
-            version: self.version,
-            current,
-            url: self.url.unwrap_or_else(|| RELEASES_PAGE.to_owned()),
-        }
-    }
-}
-
-/// The newest release, from its `latest.json`.
-async fn latest_release() -> Result<Release, String> {
-    let mut request = HttpRequest::get(UPDATE_MANIFEST);
-    request.cache = HttpCache::NoStore;
-    let response = fetch(request).await?;
-    if !response.ok() {
-        return Err(format!("HTTP {}", response.status()));
-    }
-    let manifest: nsh_core::JsonValue =
-        serde_json::from_slice(&response.body).map_err(|e| e.to_string())?;
-    let version = manifest
-        .get("version")
-        .and_then(|v| v.as_str())
-        .map(str::to_owned)
-        .ok_or_else(|| "latest.json: no \"version\"".to_owned())?;
-    let platform = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
-    let url = manifest
-        .get("platforms")
-        .and_then(|p| p.get(platform.as_str()))
-        .and_then(|p| p.get("url"))
-        .and_then(|u| u.as_str())
-        .map(str::to_owned);
-    Ok(Release { version, url })
 }
 
 /// Whether `latest` is a later version than `current` (`1.0.10` after
@@ -1798,20 +1814,122 @@ fn is_newer(latest: &str, current: &str) -> bool {
     false
 }
 
-/// Install Update: downloads the update with its progress, then installs
-/// it and restarts; where the app cannot install itself, opens its package
-/// (the phones: the browser downloads it, the system installs it) or page.
+/// A release from `latest.json` as the dialog offers it to a run of
+/// version `current`.
+fn offer_release(latest: update_net::Release, current: String) -> Offer {
+    Offer::Release {
+        version: latest.version,
+        current,
+        url: latest.url,
+        sha256: latest.sha256,
+        size: latest.size,
+    }
+}
+
+/// Install Update: on Android, downloads the APK in-app with live progress
+/// and hands the verified file to the system installer; on the desktops NSH
+/// downloads and installs it; where neither is possible, opens the package
+/// or the release page in the browser.
 fn install_update(updates: Updates) {
     let Some(offer) = updates.prompt.get() else {
         updates.close();
         return;
     };
+    let self_install = offer.can_install();
     let prompt = match offer {
+        Offer::Release {
+            url, sha256, size, ..
+        } if self_install => {
+            let (Some(url), Some(sha256)) = (url, sha256) else {
+                updates
+                    .stage
+                    .set(UpdateStage::InstallFailed(t!("update.open_failed")));
+                return;
+            };
+            // Inside `<cacheDir>/nsh/<app id>`: served by the runtime's
+            // FilesProvider, and the file name follows the staged-APK rule.
+            let Some(dir) = nsh_core::cache_dir() else {
+                updates
+                    .stage
+                    .set(UpdateStage::InstallFailed(t!("update.open_failed")));
+                return;
+            };
+            let dir = dir.join("nsh-updater-apks");
+            let generation = updates.generation.get();
+            updates.stage.set(UpdateStage::Downloading(0, size));
+            let job = update_net::DownloadJob::start(url, sha256, size, dir);
+            updates.download.replace(Some(job.clone()));
+            // Detached: closing the dialog cancels the job through
+            // `updates.download`, and `generation` stops stale writes.
+            Owner::detached().run(|| {
+                spawn(async move {
+                    loop {
+                        timer(Duration::from_millis(100)).await;
+                        if generation != updates.generation.get() {
+                            break;
+                        }
+                        if let Some((received, total)) = job.take_progress() {
+                            updates.stage.set(UpdateStage::Downloading(received, total));
+                        }
+                        if job.is_finished() {
+                            break;
+                        }
+                    }
+                    let downloaded = if generation == updates.generation.get() {
+                        job.clone().finish().await
+                    } else {
+                        Err(update_net::Failure::Message("download cancelled".to_owned()))
+                    };
+                    updates.download.with(|slot| {
+                        if slot.as_ref().is_some_and(|current| current.same(&job)) {
+                            slot.take();
+                        }
+                    });
+                    if generation != updates.generation.get() {
+                        return;
+                    }
+                    match downloaded {
+                        Ok(apk) => {
+                            updates.stage.set(UpdateStage::Installing);
+                            #[cfg(target_os = "android")]
+                            let installed = blocking(move || {
+                                update_net::launch_apk_installer(&apk)
+                            })
+                            .await
+                            .map_err(|e| e.to_string())
+                            .and_then(|r| r);
+                            #[cfg(not(target_os = "android"))]
+                            let installed: Result<(), String> = {
+                                let _ = &apk;
+                                Ok(())
+                            };
+                            if generation != updates.generation.get() {
+                                return;
+                            }
+                            match installed {
+                                Ok(()) => updates.close(),
+                                Err(error) => {
+                                    updates.stage.set(UpdateStage::InstallFailed(error))
+                                }
+                            }
+                        }
+                        Err(update_net::Failure::Timeout) => updates
+                            .stage
+                            .set(UpdateStage::InstallFailed(t!("update.download_timeout_message"))),
+                        Err(error) => {
+                            updates.stage.set(UpdateStage::InstallFailed(error.describe()))
+                        }
+                    }
+                })
+            });
+            return;
+        }
         Offer::Release { url, version, .. } => {
             // The browser takes the download over; the dialog says so, and
             // where to follow it.
             updates.stage.set(UpdateStage::BrowserDownload(version));
             spawn(async move {
+                let url = url.unwrap_or_else(|| update_net::RELEASES_PAGE.to_owned());
                 if !open_url(url).await {
                     updates
                         .stage
@@ -1936,6 +2054,18 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
             }))
             .into_element()
     };
+    let cancel = || {
+        view()
+            .flex_row()
+            .justify_end()
+            .pt_2()
+            .child(button(
+                "update.cancel",
+                ButtonVariant::Secondary,
+                move || updates.close(),
+            ))
+            .into_element()
+    };
     // A bar filled to `value` percent; without one, it runs to and fro.
     let bar = |value: Option<f32>| {
         progress()
@@ -1954,6 +2084,7 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
             title(t!("update.checking_title")),
             message(t!("update.checking_message")),
             bar(None),
+            cancel(),
         ],
         UpdateStage::UpToDate(version) => vec![
             title(t!("update.up_to_date_title")),
@@ -1999,7 +2130,7 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
                     current = offer.current()
                 )),
             ];
-            if matches!(offer, Offer::Release { .. }) {
+            if matches!(offer, Offer::Release { .. }) && !offer.can_install() {
                 body.push(message(t!("update.browser_message")));
             }
             if let Some(notes) = notes {
@@ -2041,13 +2172,19 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
             body
         }
         UpdateStage::Downloading(received, total) => {
-            let label = match total {
-                Some(total) => t!(
+            let label = match (percent(received, total), total) {
+                (Some(percent), Some(total)) => t!(
+                    "update.progress_percent",
+                    percent = format!("{percent:.0}"),
+                    received = megabytes(received),
+                    total = megabytes(total)
+                ),
+                (_, Some(total)) => t!(
                     "update.progress",
                     received = megabytes(received),
                     total = megabytes(total)
                 ),
-                None => megabytes(received),
+                (_, None) => megabytes(received),
             };
             let (name, version) = updates
                 .prompt
@@ -2063,6 +2200,7 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
                     .text_size(px(12.0))
                     .text_color(colors::MUTED)
                     .into_element(),
+                cancel(),
             ]
         }
         UpdateStage::BrowserDownload(version) => vec![
