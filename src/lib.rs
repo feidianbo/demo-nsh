@@ -295,6 +295,16 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
     // The highlight's offset: the first tab jumps, later taps bounce to the
     // new one and rock back and forth as they land.
     let x = animated_value(0.0);
+    // A ramp (`max(v, 0)`) wide enough for every offset a bounce can reach:
+    // straight through the origin between its two breakpoints, flat past
+    // them. Two of them clamp x to the bar's padding: the bounce may rock
+    // into its neighbours, but never past the first or last slot, so the
+    // 4pt padding and 1pt border stay clear.
+    const RAMP: f32 = 1_000.0;
+    let span = animated_value(RAMP);
+    let over = x.sub(&span).interpolate(&[-RAMP, 0.0, RAMP], &[0.0, 0.0, RAMP]);
+    let under = x.mul(-1.0).interpolate(&[-RAMP, 0.0, RAMP], &[0.0, 0.0, RAMP]);
+    let shown = x.sub(&over).add(&under);
     let placed = stored(false);
     effect(move || {
         let to = tab.get() as f32 * (slot.get() + GAP);
@@ -319,7 +329,12 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
         .bg(glass::BAR)
         .backdrop_blur(px(24.0))
         .glass_effect(GlassEffect::Regular)
-        .on_layout(move |frame: &Bounds<Points>| width.set(frame.size.width.0))
+        .on_layout(move |frame: &Bounds<Points>| {
+            let w = frame.size.width.0;
+            width.set(w);
+            let inner = (w - 2.0 * BORDER - 2.0 * PAD - (count - 1.0) * GAP).max(0.0);
+            span.set(((count - 1.0) * (inner / count + GAP)).max(0.0));
+        })
         .child(
             view()
                 .absolute()
@@ -330,7 +345,7 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                 .rounded_full()
                 .bg(tints::ACCENT)
                 .pointer_events(PointerEvents::None)
-                .bind_translate_x(&x),
+                .bind_translate_x(&shown),
         )
         .children(DESTINATIONS.iter().enumerate().map(|(index, item)| {
             let active = move || tab.get() == index;
