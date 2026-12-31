@@ -271,14 +271,42 @@ fn desktop_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
 // --- Navigation -----------------------------------------------------------
 
 /// A phone floating tab bar: one pressable tab per destination on a pill
-/// liquid-glass capsule (both ends full circles), the selected one on a
-/// green tint behind its icon and label, its own pill whose width follows the
-/// label, floating above the home indicator. The glass material draws the
-/// body, edge refraction and inner highlight (`glassEffect`); a white
-/// hairline adds the specular rim, and a near-clear tint backs the backdrop
-/// blur where the platform has no glass material. No outer shadow, so
-/// nothing draws outside the capsule's shape.
+/// liquid-glass capsule (both ends full circles), with a green tint sliding
+/// behind the selected tab's icon and label like the gallery's segmented
+/// thumb, floating above the home indicator. The highlight fills its whole
+/// tab slot, so the gap around it (the bar's 4pt padding plus its 1pt border,
+/// 5pt in all) is even on every side and its 27.5pt pill ends sit concentric
+/// with the bar's 32.5pt ends. The glass material draws the body, edge
+/// refraction and inner highlight (`glassEffect`); a white hairline adds the
+/// specular rim, and a near-clear tint backs the backdrop blur where the
+/// platform has no glass material. No outer shadow, so nothing draws outside
+/// the capsule's shape.
 fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
+    // The capsule's padding and border, and the gap between tab slots.
+    const PAD: f32 = 4.0;
+    const GAP: f32 = 4.0;
+    const BORDER: f32 = 1.0;
+    let count = DESTINATIONS.len() as f32;
+    // Its width as laid out (0 before the first layout).
+    let width = signal(0.0_f32);
+    let slot = computed(move || {
+        ((width.get() - 2.0 * BORDER - 2.0 * PAD - (count - 1.0) * GAP) / count).max(0.0)
+    });
+    // The highlight's offset: the first tab jumps, later taps spring to the
+    // new one.
+    let x = animated_value(0.0);
+    let placed = stored(false);
+    effect(move || {
+        let to = tab.get() as f32 * (slot.get() + GAP);
+        if width.get() <= 0.0 {
+            return;
+        }
+        if placed.replace(true) {
+            x.spring(to, motion::MOVE);
+        } else {
+            x.set(to);
+        }
+    });
     view()
         .flex_row()
         .items_center()
@@ -291,6 +319,19 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
         .bg(glass::BAR)
         .backdrop_blur(px(24.0))
         .glass_effect(GlassEffect::Regular)
+        .on_layout(move |frame: &Bounds<Points>| width.set(frame.size.width.0))
+        .child(
+            view()
+                .absolute()
+                .top(px(PAD))
+                .left(px(PAD))
+                .bottom(px(PAD))
+                .w(move || px(slot.get()))
+                .rounded_full()
+                .bg(tints::ACCENT)
+                .pointer_events(PointerEvents::None)
+                .bind_translate_x(&x),
+        )
         .children(DESTINATIONS.iter().enumerate().map(|(index, item)| {
             let active = move || tab.get() == index;
             view()
@@ -311,20 +352,6 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                         .gap_1()
                         .py_2()
                         .px_4()
-                        // The highlight fills its whole tab slot, so the gap
-                        // around it (4pt of the bar's padding plus its 1pt
-                        // border, 5pt in all) is the same on every side, and
-                        // its 27.5pt pill ends sit concentric with the bar's
-                        // 32.5pt ends: an even rim all round.
-                        .w_full()
-                        .rounded_full()
-                        .bg(move || {
-                            if active() {
-                                tints::ACCENT
-                            } else {
-                                AdaptiveColor::TRANSPARENT
-                            }
-                        })
                         .child(text(item.icon).text_size(px(18.0)))
                         .child(
                             text(tr(item.title))
