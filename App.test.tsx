@@ -45,6 +45,28 @@ test("phone: Home lists the test data", async () => {
   expect(app.texts()).toContain("Refunded");
 });
 
+test("phone: a Home subsection opens and Back returns", async () => {
+  const app = await open(".");
+
+  // The counter's value lives in the app, not in a page.
+  for (let i = 0; i < 5; i++) {
+    await app.press("Tap");
+  }
+  expect(app.texts()).toContain("5");
+
+  // A subsection replaces the Home page while the tab bar stays.
+  await app.press("Page layout");
+  await app.waitFor("A note on this section.");
+  expect(app.shows("Data list")).toBe(false);
+  expect(app.texts()).toContain("Home");
+
+  // Back returns to Home with its state kept.
+  await app.press("Back");
+  await app.waitFor("Data list");
+  expect(app.texts()).toContain("5");
+  expect(app.shows("A note on this section.")).toBe(false);
+});
+
 test("phone: choosing a row highlights it", async () => {
   const app = await open(".");
 
@@ -110,4 +132,16 @@ test("desktop: a sidebar and a header replace the tab bar", async () => {
   // The same signals drive navigation from the sidebar.
   await app.press("Settings");
   expect(app.texts()).toContain("Appearance");
+});
+
+test("desktop: a Home subsection opens and Back returns", async () => {
+  const app = await open(".", { platform: "macos" });
+
+  await app.press("Navigation");
+  await app.waitFor("A note on this section.");
+  expect(app.shows("Taps")).toBe(false);
+
+  await app.press("Back");
+  await app.waitFor("Taps");
+  expect(app.shows("A note on this section.")).toBe(false);
 });

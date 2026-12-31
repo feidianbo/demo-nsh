@@ -48,6 +48,7 @@ home:
   status_canceled: 已取消
   status_refund: 已退款
   change_1013: 底部导航栏的选中背景覆盖图标和文字
+  change_1016: 首页加入可进入二级栏目并返回的原生导航页面，底部标签栏选中背景改为带回弹的滑动并加强首尾回弹
   change_1015: 底部工具栏改为浮动圆角玻璃样式，检查更新增加超时与取消，窗口内显示下载进度
   change_1014: 发布说明按 Orca 发行版的结构自动生成
   change_1012: 首页加入数据列表
@@ -60,6 +61,20 @@ home:
   change_105: 按钮改为适中尺寸
   change_104: 更新改走国内镜像
   change_103: nsh 风格的更新对话框
+  sections_title: 二级栏目
+  sections_subtitle: 点开一个项目进入二级栏目，再用“返回”回到这里。
+  section_layout: 界面结构
+  section_layout_sub: 同一个页面，两套外壳。
+  section_layout_body: 手机在底部放一条浮动的标签栏，桌面用侧边栏加顶栏。两边显示的是同一套组件搭出的同一个页面，读的也是同一组信号。
+  section_state: 状态保持
+  section_state_sub: 进去再回来，内容还在。
+  section_state_body: 计数器、外观、语言和对话框的结果都保存在应用里，而不是某个页面里，所以打开二级栏目再返回，它们仍然是你离开时的样子。
+  section_nav: 导航方式
+  section_nav_sub: 二级栏目开在首页里面。
+  section_nav_body: 二级栏目会盖在首页的位置上显示，底部标签栏留在原处。点“返回”回到首页；切到别的标签再切回来，二级栏目仍然开着。
+  section_detail_title: 说明
+  section_detail_subtitle: 关于这个栏目。
+  back: 返回
 
 discover:
   subtitle: 点一行试试——列表是原生滚动视图。
