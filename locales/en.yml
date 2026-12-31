@@ -48,6 +48,7 @@ home:
   status_canceled: Canceled
   status_refund: Refunded
   change_1013: The bottom tab highlight covers the icon and label together
+  change_1016: Subsections on Home open with native navigation and Back; the bottom tab highlight now slides with a bounce that rebounds stronger at either end
   change_1015: The bottom toolbar is now floating, rounded and glassy; update checks time out and cancel, and download progress shows in the window
   change_1014: Release notes generated in the structure of Orca's releases
   change_1012: A data list on Home
