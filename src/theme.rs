@@ -94,6 +94,10 @@ pub(crate) mod glass {
     /// platform that only draws the backdrop blur still gets a translucent
     /// sheet rather than bare text over the page.
     pub(crate) const BAR: AdaptiveColor = tone(rgb_a(0xffffff, 0.14), rgb_a(0x121615, 0.20));
+    /// The sheet behind a page's floating title bar: the page colour, mostly
+    /// opaque, so scrolling cards stay readable while the bar fades its title
+    /// in and out.
+    pub(crate) const HEADER: AdaptiveColor = tone(rgb_a(0xf7f9f8, 0.88), rgb_a(0x0a0c0c, 0.86));
     /// The specular rim of a floating glass toolbar: a bright white hairline
     /// in light appearance, a faint one in dark.
     pub(crate) const BORDER: AdaptiveColor = tone(rgb_a(0xffffff, 0.62), rgb_a(0xffffff, 0.18));
