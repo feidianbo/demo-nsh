@@ -292,8 +292,8 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
     let slot = computed(move || {
         ((width.get() - 2.0 * BORDER - 2.0 * PAD - (count - 1.0) * GAP) / count).max(0.0)
     });
-    // The highlight's offset: the first tab jumps, later taps spring to the
-    // new one.
+    // The highlight's offset: the first tab jumps, later taps bounce to the
+    // new one and rock back and forth as they land.
     let x = animated_value(0.0);
     let placed = stored(false);
     effect(move || {
@@ -302,7 +302,7 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
             return;
         }
         if placed.replace(true) {
-            x.spring(to, motion::MOVE);
+            x.spring(to, motion::BOUNCE);
         } else {
             x.set(to);
         }
