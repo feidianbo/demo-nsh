@@ -570,25 +570,87 @@ fn sidebar_row(tab: Signal<usize>, index: usize, item: &'static Destination) -> 
 
 // --- Shared building blocks ----------------------------------------------
 
-/// A page's title and a one-line description (both keys), as both layouts
-/// open with it.
-fn title_block(title: &'static str, subtitle: &'static str, desktop: bool) -> impl IntoElement {
+/// A page's title bar fades out as a whole while scrolling up — text and
+/// translucent sheet together — and fades back in only once the scroll
+/// reaches the top of the page. The whole bar shares one opacity, so once
+/// hidden it disappears completely and stops covering the content below.
+/// The `[AnimatedValue]` is driven by the page's scroll view; the bar floats
+/// over the top of the scroll content, so fading it never moves the cards.
+fn title_block(
+    title: &'static str,
+    subtitle: &'static str,
+    desktop: bool,
+    opacity: AnimatedValue,
+) -> impl IntoElement {
     view()
-        .flex_col()
-        .gap_1()
-        .pt_6()
-        .pb_4()
+        .h(px(104.0))
+        .bg(glass::HEADER)
+        .backdrop_blur(px(20.0))
+        .border_b_1()
+        .border_b_color(colors::LINE)
+        .pointer_events(PointerEvents::BoxNone)
+        .bind_opacity(&opacity)
         .child(
-            text(tr(title))
-                .text_size(px(if desktop { 26.0 } else { 32.0 }))
-                .font_weight(FontWeight::BOLD)
-                .text_color(colors::TEXT),
+            view()
+                .flex_col()
+                .gap_1()
+                .pt_6()
+                .pb_4()
+                .child(
+                    text(tr(title))
+                        .text_size(px(if desktop { 26.0 } else { 32.0 }))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(colors::TEXT),
+                )
+                .child(
+                    text(tr(subtitle))
+                        .text_size(px(14.0))
+                        .text_color(colors::MUTED),
+                ),
         )
-        .child(
-            text(tr(subtitle))
-                .text_size(px(14.0))
-                .text_color(colors::MUTED),
-        )
+}
+
+/// Title opacity, 1 when shown; shared by the scroll handler and the header.
+fn title_opacity() -> AnimatedValue {
+    animated_value(1.0)
+}
+
+/// How much the scroll offset has to move before the title fades out.
+const TITLE_SCROLL_SLOP: f32 = 2.0;
+
+/// The scroll offset at or below which the title fades back in: the top of
+/// the page's content.
+const TITLE_REVEAL_OFFSET: f32 = 4.0;
+
+/// Update the title's opacity from a scroll offset: fade out on upward
+/// scrolling (content moving up, offset growing); fade back in only when the
+/// scroll returns to the top of the page. The state holds the lowest offset
+/// seen since the title was last shown and whether it is shown, so a slow
+/// upward drag still accumulates past the slop instead of being ignored.
+fn title_on_scroll(opacity: &AnimatedValue, state: Stored<(f32, f32)>, offset: f32) {
+    let (anchor, shown) = state.with(|s| {
+        let previous = *s;
+        if offset < s.0 {
+            s.0 = offset;
+        }
+        previous
+    });
+    let target = if offset <= TITLE_REVEAL_OFFSET {
+        1.0
+    } else if offset > anchor + TITLE_SCROLL_SLOP {
+        0.0
+    } else {
+        shown
+    };
+    if target != shown {
+        state.with(|s| {
+            s.1 = target;
+            if target == 1.0 {
+                s.0 = offset;
+            }
+        });
+        opacity.timing(target, 220.0, Easing::EaseInOut);
+    }
 }
 
 /// A card (the gallery's `Card`): a lit surface with a title and a subtitle
@@ -772,16 +834,37 @@ fn home_page(
     section: Signal<Option<usize>>,
     desktop: bool,
 ) -> impl IntoElement {
+    let opacity = title_opacity();
+    let last = stored((0.0_f32, 1.0_f32));
+    let on_scroll = {
+        let opacity = opacity.clone();
+        move |e: &ScrollEvent| title_on_scroll(&opacity, last, e.offset.y.0)
+    };
     view()
+        .relative()
         .flex_1()
         .flex_col()
         .min_h(px(0.0))
         .bg(colors::BACKGROUND)
-        .child(title_block("nav.home", "home.subtitle", desktop))
         .child(
-            scroll().flex_1().min_h(px(0.0)).child(
+            view()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .z_index(1)
+                .child(title_block("nav.home", "home.subtitle", desktop, opacity)),
+        )
+        .child(
+            scroll()
+                .flex_1()
+                .min_h(px(0.0))
+                .on_scroll(on_scroll)
+                .child(
                 view()
                     .flex_col()
+                    .pt(px(104.0))
+                    .pb_4()
                     .gap_4()
                     .when(desktop, |v| v.pb_8())
                     .when(!desktop, |v| v.pb_safe_area_plus(px(PHONE_BAR_CLEARANCE)))
@@ -1026,7 +1109,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 15] = [
+const CHANGES: [(&str, &str); 16] = [
+    ("1.0.18", "home.change_1018"),
     ("1.0.17", "home.change_1017"),
     ("1.0.16", "home.change_1016"),
     ("1.0.15", "home.change_1015"),
@@ -1096,17 +1180,35 @@ fn pair_row(
 
 /// Discover: a selectable list; the chosen row is highlighted.
 fn discover_page(selected: Signal<usize>, desktop: bool) -> impl IntoElement {
+    let opacity = title_opacity();
+    let last = stored((0.0_f32, 1.0_f32));
+    let on_scroll = {
+        let opacity = opacity.clone();
+        move |e: &ScrollEvent| title_on_scroll(&opacity, last, e.offset.y.0)
+    };
     view()
+        .relative()
         .flex_1()
         .flex_col()
         .min_h(px(0.0))
-        .child(title_block("nav.discover", "discover.subtitle", desktop))
+        .child(
+            view()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .z_index(1)
+                .child(title_block("nav.discover", "discover.subtitle", desktop, opacity)),
+        )
         .child(
             scroll()
                 .flex_1()
                 .min_h(px(0.0))
+                .on_scroll(on_scroll)
                 .child(
                     view()
+                        .pt(px(104.0))
+                        .pb_4()
                         .when(desktop, |v| v.pb_8())
                         .when(!desktop, |v| v.pb_safe_area_plus(px(PHONE_BAR_CLEARANCE)))
                         .child(card(
@@ -1254,15 +1356,33 @@ fn dialog_page(
     open: Signal<bool>,
     desktop: bool,
 ) -> impl IntoElement {
+    let opacity = title_opacity();
+    let last = stored((0.0_f32, 1.0_f32));
+    let on_scroll = {
+        let opacity = opacity.clone();
+        move |e: &ScrollEvent| title_on_scroll(&opacity, last, e.offset.y.0)
+    };
     view()
+        .relative()
         .flex_1()
         .flex_col()
         .min_h(px(0.0))
-        .child(title_block("nav.dialog", "dialog.subtitle", desktop))
         .child(
-            scroll().flex_1().min_h(px(0.0)).child(
+            view()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .z_index(1)
+                .child(title_block("nav.dialog", "dialog.subtitle", desktop, opacity)),
+        )
+        .child(
+            scroll().flex_1().min_h(px(0.0)).on_scroll(on_scroll)
+                .child(
                 view()
                     .flex_col()
+                    .pt(px(104.0))
+                    .pb_4()
                     .gap_4()
                     .when(desktop, |v| v.pb_8())
                     .when(!desktop, |v| v.pb_safe_area_plus(px(PHONE_BAR_CLEARANCE)))
@@ -1473,15 +1593,33 @@ fn settings_page(
     updates: Updates,
     desktop: bool,
 ) -> impl IntoElement {
+    let opacity = title_opacity();
+    let last = stored((0.0_f32, 1.0_f32));
+    let on_scroll = {
+        let opacity = opacity.clone();
+        move |e: &ScrollEvent| title_on_scroll(&opacity, last, e.offset.y.0)
+    };
     view()
+        .relative()
         .flex_1()
         .flex_col()
         .min_h(px(0.0))
-        .child(title_block("nav.settings", "settings.subtitle", desktop))
         .child(
-            scroll().flex_1().min_h(px(0.0)).child(
+            view()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .z_index(1)
+                .child(title_block("nav.settings", "settings.subtitle", desktop, opacity)),
+        )
+        .child(
+            scroll().flex_1().min_h(px(0.0)).on_scroll(on_scroll)
+                .child(
                 view()
                     .flex_col()
+                    .pt(px(104.0))
+                    .pb_4()
                     .gap_4()
                     .when(desktop, |v| v.pb_8())
                     .when(!desktop, |v| v.pb_safe_area_plus(px(PHONE_BAR_CLEARANCE)))
