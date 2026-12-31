@@ -358,12 +358,20 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
     let shown = x.sub(&over).add(&under);
     let placed = stored(false);
     effect(move || {
-        let to = tab.get() as f32 * (slot.get() + GAP);
+        let index = tab.get();
+        let to = index as f32 * (slot.get() + GAP);
         if width.get() <= 0.0 {
             return;
         }
         if placed.replace(true) {
-            x.spring(to, motion::BOUNCE);
+            // The two end slots show the rebound back inside: give it the
+            // livelier spring.
+            let spring = if index == 0 || index + 1 == DESTINATIONS.len() {
+                motion::BOUNCE_EDGE
+            } else {
+                motion::BOUNCE
+            };
+            x.spring(to, spring);
         } else {
             x.set(to);
         }

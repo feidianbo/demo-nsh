@@ -133,6 +133,19 @@ pub(crate) mod motion {
         velocity: None,
         frame_rate: None,
     };
+
+    /// The highlight arriving at either end of the bar: the same stiffness,
+    /// more under-damped (ratio 0.29) than [`BOUNCE`]. At the ends the clamp
+    /// cuts the outward swing off, so the rebound back inside is the one
+    /// seen; a lighter damping gives it more room to swing and to rock back
+    /// again without ever leaving the bar.
+    pub(crate) const BOUNCE_EDGE: Spring = Spring {
+        stiffness: 504.0,
+        damping: 13.0,
+        mass: 1.0,
+        velocity: None,
+        frame_rate: None,
+    };
 }
 
 /// A hairline ring around the box: `width` out, no blur.
