@@ -88,12 +88,15 @@ pub(crate) mod tints {
 pub(crate) mod glass {
     use super::{AdaptiveColor, rgb_a, tone};
 
-    /// A floating toolbar over the page: the card's white, at 76 % in light
-    /// and 72 % in dark, so the backdrop blur shows through.
-    pub(crate) const BAR: AdaptiveColor = tone(rgb_a(0xffffff, 0.76), rgb_a(0x121615, 0.72));
-    /// The rim of a floating toolbar: a faint ink line in light, a faint
-    /// white line in dark.
-    pub(crate) const BORDER: AdaptiveColor = tone(rgb_a(0x465c53, 0.14), rgb_a(0xd6e8e0, 0.14));
+    /// The fallback tint under a floating toolbar's glass material: nearly
+    /// clear, so the `glassEffect` material (Liquid Glass on iOS 26+, NSH's
+    /// own glass shader on Android 13+) shows through, while an older
+    /// platform that only draws the backdrop blur still gets a translucent
+    /// sheet rather than bare text over the page.
+    pub(crate) const BAR: AdaptiveColor = tone(rgb_a(0xffffff, 0.14), rgb_a(0x121615, 0.20));
+    /// The specular rim of a floating glass toolbar: a bright white hairline
+    /// in light appearance, a faint one in dark.
+    pub(crate) const BORDER: AdaptiveColor = tone(rgb_a(0xffffff, 0.62), rgb_a(0xffffff, 0.18));
 }
 
 /// Corner radii (`theme.json`'s `radius-card`, `radius`, `radius-control`).

@@ -271,10 +271,13 @@ fn desktop_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
 // --- Navigation -----------------------------------------------------------
 
 /// A phone floating tab bar: one pressable tab per destination on a pill
-/// frosted-glass capsule (both ends full circles), the selected one on a
+/// liquid-glass capsule (both ends full circles), the selected one on a
 /// green tint behind its icon and label, its own pill whose width follows the
-/// label, floating above the home indicator. No outer shadow, so nothing
-/// draws outside the capsule's rounded shape.
+/// label, floating above the home indicator. The glass material draws the
+/// body, edge refraction and inner highlight (`glassEffect`); a white
+/// hairline adds the specular rim, and a near-clear tint backs the backdrop
+/// blur where the platform has no glass material. No outer shadow, so
+/// nothing draws outside the capsule's shape.
 fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
     view()
         .flex_row()
