@@ -667,10 +667,19 @@ enum ButtonVariant {
 /// The smallest target a finger gets (the gallery's `TOUCH_TARGET`).
 const TOUCH_TARGET: f32 = 44.0;
 
-/// A medium pill button (the gallery's `buttonLook({ size: "medium" })`, not
-/// `"small"`): 32 pt with a pointer, the full 44 pt touch target on a touch
-/// screen; its label (a key) in regular weight, a touch of transparency
-/// under the pointer, dimmed while pressed.
+/// A small pill button (the gallery's `buttonLook({ size: "small" })`): 24 pt
+/// with a pointer, 36 pt on a touch screen; the difference to [`TOUCH_TARGET`]
+/// is added back as hit slop so a finger still gets the full target.
+fn button_metrics() -> (f32, f32, f32) {
+    if is_desktop() {
+        (24.0, 8.0, 12.0)
+    } else {
+        (36.0, 12.0, 14.0)
+    }
+}
+
+/// A small pill button whose label is a key, with a touch of transparency
+/// under the pointer and dimmed while pressed.
 fn button(
     label: &'static str,
     variant: ButtonVariant,
@@ -689,13 +698,7 @@ fn button_with(
     on_press: impl Fn() + 'static,
 ) -> impl IntoElement {
     let desktop = is_desktop();
-    // Medium: 32 / 14 / 14 with a pointer, 44 / 18 / 16 on a touch screen
-    // (was small: 24 / 8 / 12 and 36 / 12 / 14).
-    let (height, pad, font) = if desktop {
-        (32.0, 14.0, 14.0)
-    } else {
-        (TOUCH_TARGET, 18.0, 16.0)
-    };
+    let (height, pad, font) = button_metrics();
     let slop = ((TOUCH_TARGET - height) / 2.0).max(0.0);
     let (finish, content) = match variant {
         ButtonVariant::Accent => (Finish::Accent, colors::ON_ACCENT),
@@ -1023,7 +1026,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 14] = [
+const CHANGES: [(&str, &str); 15] = [
+    ("1.0.17", "home.change_1017"),
     ("1.0.16", "home.change_1016"),
     ("1.0.15", "home.change_1015"),
     ("1.0.14", "home.change_1014"),
@@ -1738,7 +1742,7 @@ fn app_version() -> String {
 /// in the button's place says which (as tall as the button, so the row
 /// keeps its height).
 fn update_row(updates: Updates) -> impl IntoElement {
-    let height = if is_desktop() { 32.0 } else { TOUCH_TARGET };
+    let height = button_metrics().0;
     row(false)
         .justify_between()
         .gap_4()
@@ -2436,23 +2440,29 @@ fn update_dialog_body(updates: Updates) -> Vec<AnyElement> {
                 );
             }
             let skip = offer.clone();
+            let skip = button("update.skip", ButtonVariant::Secondary, move || {
+                skip.skip();
+                updates.close();
+            });
+            let later = button("update.later", ButtonVariant::Secondary, move || {
+                updates.close()
+            });
+            let install = button(install_label, ButtonVariant::Accent, move || {
+                install_update(updates)
+            });
+            // The small buttons fit on one line inside the card: keep the two
+            // secondary actions together on the left and put the main action
+            // on the right, with the space between them taking up the slack.
             body.push(
                 view()
                     .flex_row()
                     .items_center()
                     .gap_2()
                     .pt_2()
-                    .child(button("update.skip", ButtonVariant::Secondary, move || {
-                        skip.skip();
-                        updates.close();
-                    }))
+                    .child(skip)
+                    .child(later)
                     .child(view().flex_1())
-                    .child(button("update.later", ButtonVariant::Secondary, move || {
-                        updates.close()
-                    }))
-                    .child(button(install_label, ButtonVariant::Accent, move || {
-                        install_update(updates)
-                    }))
+                    .child(install)
                     .into_element(),
             );
             body
