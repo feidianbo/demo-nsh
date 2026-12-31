@@ -181,8 +181,16 @@ pub fn App() -> impl IntoElement {
 
 // --- The two shells -------------------------------------------------------
 
+/// The room the floating tab bar takes at the foot of a phone page: the
+/// capsule, the gap under it and the home indicator. A scrollable page leaves
+/// this much at the end of its content, so the last row can scroll clear of
+/// the bar.
+const PHONE_BAR_CLEARANCE: f32 = 84.0;
+
 /// The phone layout: content above a floating glass tab bar, inside the safe
-/// area. The bar floats over the content with a gap below it.
+/// area. The content runs behind the bar to the screen's bottom edge and the
+/// bar's own area is clear, so the glass floats over the page and blurs what
+/// scrolls past it. A gap keeps the bar above the home indicator.
 fn phone_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
     view()
         .relative()
@@ -196,9 +204,6 @@ fn phone_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
                 .min_h(px(0.0))
                 .px_4()
                 .pt_safe_area()
-                // Leave room for the floating bar: its height plus the gap
-                // under it and the home indicator.
-                .pb_safe_area_plus(px(84.0))
                 .child(body),
         )
         .child(
@@ -265,24 +270,27 @@ fn desktop_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
 
 // --- Navigation -----------------------------------------------------------
 
-/// A phone floating tab bar: one pressable tab per destination on a rounded
-/// frosted-glass capsule, the selected one on a green tint behind its icon
-/// and label, floating above the home indicator.
+/// A phone floating tab bar: one pressable tab per destination on a pill
+/// liquid-glass capsule (both ends full circles), the selected one on a
+/// green tint behind its icon and label, its own pill whose width follows the
+/// label, floating above the home indicator. The glass material draws the
+/// body, edge refraction and inner highlight (`glassEffect`); a white
+/// hairline adds the specular rim, and a near-clear tint backs the backdrop
+/// blur where the platform has no glass material. No outer shadow, so
+/// nothing draws outside the capsule's shape.
 fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
-    let (light, dark) = glass::bar_shadows();
     view()
         .flex_row()
         .items_center()
         .gap_1()
         .p_1()
-        .rounded(px(28.0))
+        .rounded_full()
         .border_curve(BorderCurve::Continuous)
         .border_1()
         .border_color(glass::BORDER)
         .bg(glass::BAR)
         .backdrop_blur(px(24.0))
         .glass_effect(GlassEffect::Regular)
-        .adaptive_shadow(light.iter().copied(), dark.iter().copied())
         .children(DESTINATIONS.iter().enumerate().map(|(index, item)| {
             let active = move || tab.get() == index;
             view()
@@ -303,7 +311,13 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                         .gap_1()
                         .py_2()
                         .px_4()
-                        .rounded(px(22.0))
+                        // The highlight fills its whole tab slot, so the gap
+                        // around it (4pt of the bar's padding plus its 1pt
+                        // border, 5pt in all) is the same on every side, and
+                        // its 27.5pt pill ends sit concentric with the bar's
+                        // 32.5pt ends: an even rim all round.
+                        .w_full()
+                        .rounded_full()
                         .bg(move || {
                             if active() {
                                 tints::ACCENT
@@ -625,7 +639,8 @@ fn home_page(count: Signal<u32>, desktop: bool) -> impl IntoElement {
                 view()
                     .flex_col()
                     .gap_4()
-                    .pb_8()
+                    .when(desktop, |v| v.pb_8())
+                    .when(!desktop, |v| v.pb_safe_area_plus(px(PHONE_BAR_CLEARANCE)))
                     .child(card(
                         "home.counter_title",
                         "home.counter_subtitle",
@@ -822,18 +837,23 @@ fn discover_page(selected: Signal<usize>, desktop: bool) -> impl IntoElement {
             scroll()
                 .flex_1()
                 .min_h(px(0.0))
-                .child(view().pb_8().child(card(
-                    "discover.topics_title",
-                    "discover.topics_subtitle",
-                    rows().children(DISCOVER.iter().enumerate().map(|(index, &item)| {
-                        choice_row(
-                            index == 0,
-                            tr(item),
-                            move || selected.get() == index,
-                            move || selected.set(index),
-                        )
-                    })),
-                ))),
+                .child(
+                    view()
+                        .when(desktop, |v| v.pb_8())
+                        .when(!desktop, |v| v.pb_safe_area_plus(px(PHONE_BAR_CLEARANCE)))
+                        .child(card(
+                            "discover.topics_title",
+                            "discover.topics_subtitle",
+                            rows().children(DISCOVER.iter().enumerate().map(|(index, &item)| {
+                                choice_row(
+                                    index == 0,
+                                    tr(item),
+                                    move || selected.get() == index,
+                                    move || selected.set(index),
+                                )
+                            })),
+                        )),
+                ),
         )
 }
 
@@ -976,7 +996,8 @@ fn dialog_page(
                 view()
                     .flex_col()
                     .gap_4()
-                    .pb_8()
+                    .when(desktop, |v| v.pb_8())
+                    .when(!desktop, |v| v.pb_safe_area_plus(px(PHONE_BAR_CLEARANCE)))
                     .child(card(
                         "dialog.system_title",
                         "dialog.system_subtitle",
@@ -1194,7 +1215,8 @@ fn settings_page(
                 view()
                     .flex_col()
                     .gap_4()
-                    .pb_8()
+                    .when(desktop, |v| v.pb_8())
+                    .when(!desktop, |v| v.pb_safe_area_plus(px(PHONE_BAR_CLEARANCE)))
                     .child(card(
                         "settings.appearance_title",
                         "settings.appearance_subtitle",
