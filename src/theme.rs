@@ -122,6 +122,17 @@ pub(crate) mod motion {
         velocity: None,
         frame_rate: None,
     };
+
+    /// A tab bar's highlight travelling: the shared move's stiffness,
+    /// under-damped (ratio 0.36), so it overshoots the slot it lands on and
+    /// rocks back and forth once or twice before settling.
+    pub(crate) const BOUNCE: Spring = Spring {
+        stiffness: 504.0,
+        damping: 16.0,
+        mass: 1.0,
+        velocity: None,
+        frame_rate: None,
+    };
 }
 
 /// A hairline ring around the box: `width` out, no blur.
