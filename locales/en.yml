@@ -60,6 +60,20 @@ home:
   change_105: Medium-sized buttons
   change_104: Updates through a mirror in mainland China
   change_103: An update dialog in the app's own look
+  sections_title: Subsections
+  sections_subtitle: Open a subsection, then come back here with Back.
+  section_layout: Page layout
+  section_layout_sub: One page, two shells.
+  section_layout_body: The phone keeps a floating tab bar at the bottom; the desktop uses a sidebar and a header. Both show the same page built from the same components, and both read the same signals.
+  section_state: State
+  section_state_sub: Values survive the trip.
+  section_state_body: The counter, the appearance, the language and dialog answers live in the app rather than in a page, so opening a subsection and coming back finds them as you left them.
+  section_nav: Navigation
+  section_nav_sub: Subsections open inside Home.
+  section_nav_body: A subsection is shown in place of the Home page while the tab bar stays where it is. Back returns to Home; switching to another tab and back keeps the subsection open.
+  section_detail_title: In short
+  section_detail_subtitle: A note on this section.
+  back: Back
 
 discover:
   subtitle: Tap a row — the list is a native scroller.

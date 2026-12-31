@@ -28,7 +28,9 @@ mod update_net;
 
 use std::time::Duration;
 
-use nsh_base::{AlertDialogInput, AlertDialogOptions, alert_dialog, dialog, progress};
+use nsh_base::{
+    AlertDialogInput, AlertDialogOptions, alert_dialog, dialog, nav_page, nav_stack, progress,
+};
 use nsh_core::{
     Bounds, GlassEffect, Points,
     platform::{Locale, Os},
@@ -72,6 +74,37 @@ const DESTINATIONS: [Destination; 4] = [
     },
 ];
 
+/// A subsection linked from Home: a page of its own, opened inside the Home
+/// tab with a Back button. Its icon, title, summary and body are keys.
+struct Section {
+    icon: &'static str,
+    title: &'static str,
+    subtitle: &'static str,
+    body: &'static str,
+}
+
+/// The Home subsections, in the order the card lists them.
+const SECTIONS: [Section; 3] = [
+    Section {
+        icon: "🧱",
+        title: "home.section_layout",
+        subtitle: "home.section_layout_sub",
+        body: "home.section_layout_body",
+    },
+    Section {
+        icon: "🧠",
+        title: "home.section_state",
+        subtitle: "home.section_state_sub",
+        body: "home.section_state_body",
+    },
+    Section {
+        icon: "🧭",
+        title: "home.section_nav",
+        subtitle: "home.section_nav_sub",
+        body: "home.section_nav_body",
+    },
+];
+
 /// The keys of the rows on the Discover page; selecting one highlights it.
 const DISCOVER: [&str; 6] = [
     "discover.reactive",
@@ -111,6 +144,8 @@ fn tr(key: &'static str) -> impl Fn() -> String + Copy + 'static {
 pub fn App() -> impl IntoElement {
     let tab = signal(0_usize);
     let count = signal(0_u32);
+    // The Home subsection open over the page, if any (`SECTIONS` index).
+    let section = signal(None::<usize>);
     let selected = signal(0_usize);
     let appearance = signal(Appearance::System);
     let notifications = signal(true);
@@ -158,15 +193,16 @@ pub fn App() -> impl IntoElement {
         .default_size(size(px(900.0), px(640.0)))
         .content(move || {
             let body = dynamic(move || match tab.get() {
+                0 => home_stack(count, section, desktop).into_element(),
                 1 => discover_page(selected, desktop).into_element(),
                 2 => dialog_page(answer, dialog_open, desktop).into_element(),
                 3 => settings_page(appearance, language, notifications, haptics, updates, desktop)
                     .into_element(),
-                _ => home_page(count, desktop).into_element(),
+                _ => home_stack(count, section, desktop).into_element(),
             });
 
             let shell = if desktop {
-                desktop_shell(tab, body).into_element()
+                desktop_shell(tab, section, body).into_element()
             } else {
                 phone_shell(tab, body).into_element()
             };
@@ -220,7 +256,11 @@ fn phone_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
 }
 
 /// The desktop layout: a sidebar beside a header bar over the content.
-fn desktop_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
+fn desktop_shell(
+    tab: Signal<usize>,
+    section: Signal<Option<usize>>,
+    body: AnyElement,
+) -> impl IntoElement {
     view()
         .flex_1()
         .flex_row()
@@ -252,6 +292,17 @@ fn desktop_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
                                 .text_size(px(14.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(colors::TEXT),
+                        )
+                        // On a Home subsection the trail goes one level deeper.
+                        .child(
+                            text(move || match (tab.get(), section.get()) {
+                                (0, Some(index)) if index < SECTIONS.len() => {
+                                    format!("› {}", t!(SECTIONS[index].title))
+                                }
+                                _ => String::new(),
+                            })
+                            .text_size(px(14.0))
+                            .text_color(colors::MUTED),
                         ),
                 )
                 .child(
@@ -669,12 +720,52 @@ fn button_with(
 
 // --- The pages ------------------------------------------------------------
 
-/// Home: a counter you tap, and two facts about how this screen is running.
-fn home_page(count: Signal<u32>, desktop: bool) -> impl IntoElement {
+/// Home's native navigation stack: the Home page at the bottom, and, while a
+/// subsection is open, its page pushed on top. NSH's `NavStack`/`NavPage`
+/// run the platform's own push and pop transitions — a slide on every
+/// platform — and a swipe or the system back button pops the page and
+/// reports [`NavPage::on_dismiss`], which clears the signal; Back's button
+/// clears it too, and the page leaves the stack as it is popped.
+fn home_stack(
+    count: Signal<u32>,
+    section: Signal<Option<usize>>,
+    desktop: bool,
+) -> impl IntoElement {
+    nav_stack().flex_1().min_h(px(0.0)).child(
+        nav_page()
+            .key("home")
+            .header_visible(false)
+            .content_background(false)
+            .child(home_page(count, section, desktop)),
+    )
+    .child(when(
+        move || section.get().is_some(),
+        move || {
+            let index = section.get_untracked().unwrap_or(0);
+            let index = index.min(SECTIONS.len() - 1);
+            nav_page()
+                .key("home-section")
+                .header_visible(false)
+                .content_background(false)
+                .animation(ScreenAnimation::Slide)
+                .on_dismiss(move || section.set(None))
+                .child(section_page(index, section, desktop))
+        },
+    ))
+}
+
+/// Home: a counter you tap, the subsections one can open over the page, and
+/// two facts about how this screen is running.
+fn home_page(
+    count: Signal<u32>,
+    section: Signal<Option<usize>>,
+    desktop: bool,
+) -> impl IntoElement {
     view()
         .flex_1()
         .flex_col()
         .min_h(px(0.0))
+        .bg(colors::BACKGROUND)
         .child(title_block("nav.home", "home.subtitle", desktop))
         .child(
             scroll().flex_1().min_h(px(0.0)).child(
@@ -722,6 +813,17 @@ fn home_page(count: Signal<u32>, desktop: bool) -> impl IntoElement {
                                         count.update(|value| *value += 1)
                                     })),
                             ),
+                    ))
+                    .child(card(
+                        "home.sections_title",
+                        "home.sections_subtitle",
+                        rows().children(SECTIONS.iter().enumerate().map(
+                            |(index, item)| {
+                                subsection_row(index == 0, item, move || {
+                                    section.set(Some(index))
+                                })
+                            },
+                        )),
                     ))
                     .child(card(
                         "home.screen_title",
@@ -776,6 +878,117 @@ fn home_page(count: Signal<u32>, desktop: bool) -> impl IntoElement {
                                     record_row(index == 0, name, status, value)
                                 },
                             )),
+                    )),
+            ),
+        )
+}
+
+/// A Home subsection's row: its icon on a green tint, its title over a
+/// quieter summary, and a chevron that says it opens another page.
+fn subsection_row(
+    first: bool,
+    item: &'static Section,
+    on_press: impl Fn() + 'static,
+) -> impl IntoElement {
+    row(first)
+        .role(AccessibilityRole::Button)
+        .label(tr(item.title))
+        .active(|s| s.opacity(0.6))
+        .hover(|s| s.opacity(0.8))
+        .on_press(on_press)
+        .py(px(6.0))
+        .child(
+            view()
+                .size(px(30.0))
+                .rounded(px(15.0))
+                .items_center()
+                .justify_center()
+                .bg(tints::ACCENT)
+                .child(text(item.icon).text_size(px(16.0))),
+        )
+        .child(
+            view()
+                .flex_col()
+                .flex_1()
+                .gap(px(1.0))
+                .child(
+                    text(tr(item.title))
+                        .number_of_lines(1)
+                        .text_size(px(15.0))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(colors::TEXT),
+                )
+                .child(
+                    text(tr(item.subtitle))
+                        .number_of_lines(1)
+                        .text_size(px(13.0))
+                        .text_color(colors::MUTED),
+                ),
+        )
+        .child(
+            text("›")
+                .text_size(px(20.0))
+                .text_color(colors::FAINT),
+        )
+}
+
+/// A subsection page: a Back button, the subsection's title and summary,
+/// then a card holding its note. Back returns to the Home page, keeping the
+/// Home page's state.
+fn section_page(
+    index: usize,
+    open: Signal<Option<usize>>,
+    desktop: bool,
+) -> impl IntoElement {
+    let item = &SECTIONS[index];
+    view()
+        .flex_1()
+        .flex_col()
+        .min_h(px(0.0))
+        .bg(colors::BACKGROUND)
+        .child(
+            view()
+                .flex_col()
+                .gap_2()
+                .pt_6()
+                .pb_4()
+                .child(
+                    view()
+                        .flex_row()
+                        .items_center()
+                        .child(button("home.back", ButtonVariant::Secondary, move || {
+                            open.set(None)
+                        })),
+                )
+                .child(
+                    text(tr(item.title))
+                        .text_size(px(if desktop { 26.0 } else { 32.0 }))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(colors::TEXT),
+                )
+                .child(
+                    text(tr(item.subtitle))
+                        .text_size(px(14.0))
+                        .text_color(colors::MUTED),
+                ),
+        )
+        .child(
+            scroll().flex_1().min_h(px(0.0)).child(
+                view()
+                    .flex_col()
+                    .gap_4()
+                    .when(desktop, |v| v.pb_8())
+                    .when(!desktop, |v| {
+                        v.pb_safe_area_plus(px(PHONE_BAR_CLEARANCE))
+                    })
+                    .child(card(
+                        "home.section_detail_title",
+                        "home.section_detail_subtitle",
+                        inset().p(px(14.0)).child(
+                            text(tr(item.body))
+                                .text_size(px(15.0))
+                                .text_color(colors::TEXT),
+                        ),
                     )),
             ),
         )
