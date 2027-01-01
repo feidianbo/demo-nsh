@@ -48,6 +48,7 @@ home:
   status_canceled: Canceled
   status_refund: Refunded
   change_1013: The bottom tab highlight covers the icon and label together
+  change_1021: Update checks now show status and download progress inline in Settings instead of a pop-up, and check/download failures report their real cause
   change_1020: The selected tab's pill is now solid green to match the buttons, with the selected icon and label in the button's dark text colour
   change_1019: The bottom navigation bar is redesigned for dark mode — an elevated dark glass sheet with a bright rim, a brighter green highlight for the selected tab, and green icon and label
   change_1018: The top title bar now hides as you scroll — the whole bar fades out on upward scrolling and stops covering the content, fading back in only at the top of the page
@@ -179,3 +180,8 @@ update:
   open_failed: The download link couldn't be opened. Please try again later.
   browser_downloading_title: "Downloading %{version}"
   browser_downloading_message: The package is downloading in your browser; its progress shows there or in the notification bar. Open the package when it finishes to install the update.
+  inline_up_to_date: You're up to date
+  inline_available: "Version %{version} is available"
+  inline_check_failed: Couldn't check for updates, please try again
+  inline_install_failed: Update failed, please try again
+  inline_downloading: "Downloading… %{percent}%"

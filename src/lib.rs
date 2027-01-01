@@ -206,12 +206,13 @@ pub fn App() -> impl IntoElement {
             } else {
                 phone_shell(tab, body).into_element()
             };
-            // The update dialog sits over whichever page shows: the startup
-            // check can find an update anywhere.
+            // The update dialog sits over whichever page shows on the
+            // desktops (NSH's prompt). On the phones the check and its
+            // progress show inline in Settings instead of a pop-up.
             view()
                 .flex_1()
                 .child(shell)
-                .child(update_dialog(updates))
+                .when(!asks_itself(), |v| v.child(update_dialog(updates)))
         })
 }
 
@@ -1119,7 +1120,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 18] = [
+const CHANGES: [(&str, &str); 19] = [
+    ("1.0.21", "home.change_1021"),
     ("1.0.20", "home.change_1020"),
     ("1.0.19", "home.change_1019"),
     ("1.0.18", "home.change_1018"),
@@ -1887,53 +1889,130 @@ fn app_version() -> String {
         .unwrap_or_else(|| t!("settings.version_dev"))
 }
 
-/// "Check for Updates": the app's own check, whose every outcome shows in
-/// [`update_dialog`]. While it checks, downloads or installs, a quiet text
-/// in the button's place says which (as tall as the button, so the row
-/// keeps its height).
+/// "Check for Updates": the app's own check, whose every outcome shows
+/// inline underneath instead of a pop-up.
 fn update_row(updates: Updates) -> impl IntoElement {
-    let height = button_metrics().0;
-    row(false)
-        .justify_between()
-        .gap_4()
+    view()
+        .flex_col()
+        .gap_2()
+        .py_3()
         .child(
-            text(tr("settings.updates"))
-                .text_size(px(15.0))
-                .text_color(colors::TEXT),
-        )
-        .child(dynamic(move || {
-            if !updates.busy() {
-                return button_with(
-                    tr("settings.check_updates"),
-                    ButtonVariant::Secondary,
-                    || false,
-                    move || check_for_updates(updates),
+            view()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap_4()
+                .child(
+                    text(tr("settings.updates"))
+                        .text_size(px(15.0))
+                        .text_color(colors::TEXT),
                 )
-                .into_element();
-            }
-            let status = move || match updates.stage.get() {
-                UpdateStage::Checking => t!("update.checking"),
-                UpdateStage::Downloading(received, total) => match percent(received, total) {
+                .child(dynamic(move || update_row_action(updates))),
+        )
+        .child(dynamic(move || update_row_status(updates)))
+}
+
+/// The button at the right of the update row: "Check for Updates" when idle,
+/// the update's main action when one is offered, or a cancel while busy.
+fn update_row_action(updates: Updates) -> AnyElement {
+    match updates.stage.get() {
+        UpdateStage::Available => button_with(
+            move || t!("update.install"),
+            ButtonVariant::Accent,
+            || false,
+            move || install_update(updates),
+        )
+        .into_element(),
+        UpdateStage::Checking | UpdateStage::Downloading(..) => button_with(
+            tr("update.cancel"),
+            ButtonVariant::Secondary,
+            || false,
+            move || updates.close(),
+        )
+        .into_element(),
+        // Installing cannot be cancelled (Updates::closable() is false):
+        // keep the row's button slot without an actionable button.
+        UpdateStage::Installing => view()
+            .h(px(button_metrics().0))
+            .into_element(),
+        _ => button_with(
+            tr("settings.check_updates"),
+            ButtonVariant::Secondary,
+            || false,
+            move || check_for_updates(updates),
+        )
+        .into_element(),
+    }
+}
+
+/// The inline status under the update row: what the check found, the
+/// download's progress, or why it failed.
+fn update_row_status(updates: Updates) -> AnyElement {
+    let line = |said: String, muted: bool| -> AnyElement {
+        text(said)
+            .text_size(px(14.0))
+            .tabular_nums()
+            .text_color(if muted { colors::MUTED } else { colors::TEXT })
+            .into_element()
+    };
+    match updates.stage.get() {
+        UpdateStage::Idle => view().into_element(),
+        UpdateStage::Checking => view()
+            .flex_col()
+            .gap_2()
+            .child(line(t!("update.checking"), true))
+            .child(update_progress_bar(None))
+            .into_element(),
+        UpdateStage::UpToDate(_) => line(t!("update.inline_up_to_date"), true),
+        UpdateStage::Development(latest) => line(
+            match latest {
+                Some(version) => t!("update.development_latest", version = version),
+                None => t!("update.development_message"),
+            },
+            true,
+        ),
+        UpdateStage::CheckFailed(_) => line(t!("update.inline_check_failed"), false),
+        UpdateStage::InstallFailed(_) => line(t!("update.inline_install_failed"), false),
+        UpdateStage::Available => {
+            let version = updates
+                .prompt
+                .get()
+                .map(|offer| offer.version())
+                .unwrap_or_default();
+            line(t!("update.inline_available", version = version), false)
+        }
+        UpdateStage::Downloading(received, total) => view()
+            .flex_col()
+            .gap_2()
+            .child(update_progress_bar(percent(received, total)))
+            .child(line(
+                match percent(received, total) {
                     Some(percent) => {
-                        t!("update.downloading_percent", percent = format!("{percent:.0}"))
+                        t!("update.inline_downloading", percent = format!("{percent:.0}"))
                     }
                     None => t!("update.downloading"),
                 },
-                UpdateStage::Installing => t!("update.installing"),
-                _ => String::new(),
-            };
-            view()
-                .h(px(height))
-                .flex_row()
-                .items_center()
-                .child(
-                    text(status)
-                        .text_size(px(15.0))
-                        .tabular_nums()
-                        .text_color(colors::MUTED),
-                )
-                .into_element()
-        }))
+                true,
+            ))
+            .into_element(),
+        UpdateStage::BrowserDownload(version) => {
+            line(t!("update.browser_downloading_title", version = version), true)
+        }
+        UpdateStage::Installing => line(t!("update.installing"), true),
+    }
+}
+
+/// A slim progress bar for the inline download progress.
+fn update_progress_bar(value: Option<f32>) -> AnyElement {
+    progress()
+        .value(value.unwrap_or(0.0))
+        .indeterminate(value.is_none())
+        .track_style(|s| s.h(px(4.0)).rounded_full().overflow_hidden().bg(colors::TRACK))
+        .indicator_style(move |s| match value {
+            Some(_) => s.h_full().rounded_full().bg(colors::ACCENT_FILL),
+            None => s.h_full().rounded_full().w(px(0.0)),
+        })
+        .into_element()
 }
 
 // --- App updates -----------------------------------------------------------

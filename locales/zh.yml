@@ -48,6 +48,7 @@ home:
   status_canceled: 已取消
   status_refund: 已退款
   change_1013: 底部导航栏的选中背景覆盖图标和文字
+  change_1021: 检查更新改为在设置页行内显示状态与下载进度、不再弹窗，并修正更新检查与下载失败时错误被掩盖的问题
   change_1020: 底部导航栏选中标签的背景改为与按钮一致的实心绿色，选中图标与文字改用按钮上的深色文字
   change_1019: 深色模式下重新设计底部导航栏：抬升的暗色玻璃栏底与边缘高光，选中标签用更亮的绿色高亮与亮绿图标文字
   change_1018: 顶部标题栏随滚动自动隐藏：上滑时整栏淡出不再遮挡内容，回到页面内容顶端时才重新淡入
@@ -179,3 +180,8 @@ update:
   open_failed: 无法打开下载链接，请稍后再试。
   browser_downloading_title: "正在下载 %{version}"
   browser_downloading_message: 安装包正在浏览器中下载，进度可以在浏览器或通知栏里查看。下载完成后打开安装包即可安装。
+  inline_up_to_date: 已是最新版本
+  inline_available: "发现新版本 %{version}"
+  inline_check_failed: 检查更新失败，请重试
+  inline_install_failed: 更新失败，请重试
+  inline_downloading: "正在下载… %{percent}%"
