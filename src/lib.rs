@@ -224,6 +224,18 @@ pub fn App() -> impl IntoElement {
 /// the bar.
 const PHONE_BAR_CLEARANCE: f32 = 84.0;
 
+/// A page's column of content: the phone's 16pt gutters, and on a desktop a
+/// centred column at most 720pt wide with 32pt gutters. The navigation stack
+/// itself runs full width, so its slide transition has no edge for the page
+/// below to show through; this is where the inset goes instead.
+fn page_column(desktop: bool) -> View {
+    view()
+        .w_full()
+        .flex_col()
+        .when(!desktop, |v| v.px_4())
+        .when(desktop, |v| v.self_center().max_w(px(720.0)).px_8())
+}
+
 /// The phone layout: content above a floating glass tab bar, inside the safe
 /// area. The content runs behind the bar to the screen's bottom edge and the
 /// bar's own area is clear, so the glass floats over the page and blurs what
@@ -239,7 +251,6 @@ fn phone_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
             view()
                 .flex_1()
                 .min_h(px(0.0))
-                .px_4()
                 .pt_safe_area()
                 .child(body),
         )
@@ -307,15 +318,10 @@ fn desktop_shell(
                         ),
                 )
                 .child(
-                    view().flex_1().min_h(px(0.0)).items_center().child(
-                        view()
-                            .flex_1()
-                            .min_h(px(0.0))
-                            .w_full()
-                            .max_w(px(720.0))
-                            .px_8()
-                            .child(body),
-                    ),
+                    view()
+                        .flex_1()
+                        .min_h(px(0.0))
+                        .child(body),
                 ),
         )
 }
@@ -607,6 +613,7 @@ fn title_block(
                 .gap_1()
                 .pt_6()
                 .pb_4()
+                .px(px(if desktop { 32.0 } else { 16.0 }))
                 .child(
                     text(tr(title))
                         .text_size(px(if desktop { 26.0 } else { 32.0 }))
@@ -872,8 +879,7 @@ fn home_page(
                 .min_h(px(0.0))
                 .on_scroll(on_scroll)
                 .child(
-                view()
-                    .flex_col()
+                page_column(desktop)
                     .pt(px(104.0))
                     .pb_4()
                     .gap_4()
@@ -1052,8 +1058,7 @@ fn section_page(
         .min_h(px(0.0))
         .bg(colors::BACKGROUND)
         .child(
-            view()
-                .flex_col()
+            page_column(desktop)
                 .gap_2()
                 .pt_6()
                 .pb_4()
@@ -1079,8 +1084,7 @@ fn section_page(
         )
         .child(
             scroll().flex_1().min_h(px(0.0)).child(
-                view()
-                    .flex_col()
+                page_column(desktop)
                     .gap_4()
                     .when(desktop, |v| v.pb_8())
                     .when(!desktop, |v| {
@@ -1120,7 +1124,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 19] = [
+const CHANGES: [(&str, &str); 20] = [
+    ("1.0.22", "home.change_1022"),
     ("1.0.21", "home.change_1021"),
     ("1.0.20", "home.change_1020"),
     ("1.0.19", "home.change_1019"),
@@ -1220,7 +1225,7 @@ fn discover_page(selected: Signal<usize>, desktop: bool) -> impl IntoElement {
                 .min_h(px(0.0))
                 .on_scroll(on_scroll)
                 .child(
-                    view()
+                    page_column(desktop)
                         .pt(px(104.0))
                         .pb_4()
                         .when(desktop, |v| v.pb_8())
@@ -1393,8 +1398,7 @@ fn dialog_page(
         .child(
             scroll().flex_1().min_h(px(0.0)).on_scroll(on_scroll)
                 .child(
-                view()
-                    .flex_col()
+                page_column(desktop)
                     .pt(px(104.0))
                     .pb_4()
                     .gap_4()
@@ -1630,8 +1634,7 @@ fn settings_page(
         .child(
             scroll().flex_1().min_h(px(0.0)).on_scroll(on_scroll)
                 .child(
-                view()
-                    .flex_col()
+                page_column(desktop)
                     .pt(px(104.0))
                     .pb_4()
                     .gap_4()
@@ -2411,23 +2414,36 @@ fn install_update(updates: Updates) {
                         Ok(apk) => {
                             updates.stage.set(UpdateStage::Installing);
                             #[cfg(target_os = "android")]
-                            let installed = blocking(move || {
-                                update_net::launch_apk_installer(&apk)
-                            })
-                            .await
-                            .map_err(|e| e.to_string())
-                            .and_then(|r| r);
+                            let installed = {
+                                // `launch_apk_installer` builds the intent and
+                                // starts the installer on this thread; the
+                                // returned future answers when the installer
+                                // finishes (or refuses to start). A user who
+                                // backs out of the installer's screen lands
+                                // back on the offer, not on "Update failed".
+                                match blocking(move || update_net::launch_apk_installer(&apk))
+                                    .await
+                                    .map_err(|e| e.to_string())
+                                    .and_then(|r| r)
+                                {
+                                    Ok(launch) => launch.await,
+                                    Err(error) => update_net::InstallOutcome::Failed(error),
+                                }
+                            };
                             #[cfg(not(target_os = "android"))]
-                            let installed: Result<(), String> = {
+                            let installed = {
                                 let _ = &apk;
-                                Ok(())
+                                update_net::InstallOutcome::Installed
                             };
                             if generation != updates.generation.get() {
                                 return;
                             }
                             match installed {
-                                Ok(()) => updates.close(),
-                                Err(error) => {
+                                update_net::InstallOutcome::Installed => updates.close(),
+                                update_net::InstallOutcome::Cancelled => {
+                                    updates.stage.set(UpdateStage::Available)
+                                }
+                                update_net::InstallOutcome::Failed(error) => {
                                     updates.stage.set(UpdateStage::InstallFailed(error))
                                 }
                             }
