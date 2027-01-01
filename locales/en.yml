@@ -48,6 +48,7 @@ home:
   status_canceled: Canceled
   status_refund: Refunded
   change_1013: The bottom tab highlight covers the icon and label together
+  change_1019: The bottom navigation bar is redesigned for dark mode — an elevated dark glass sheet with a bright rim, a brighter green highlight for the selected tab, and green icon and label
   change_1018: The top title bar now hides as you scroll — the whole bar fades out on upward scrolling and stops covering the content, fading back in only at the top of the page
   change_1017: The update prompt's buttons now sit on one line; all buttons are one size smaller while keeping their touch targets
   change_1016: Subsections on Home open with native navigation and Back; the bottom tab highlight now slides with a bounce that rebounds stronger at either end

@@ -402,7 +402,7 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                 .bottom(px(PAD))
                 .w(move || px(slot.get()))
                 .rounded_full()
-                .bg(tints::ACCENT)
+                .bg(glass::SELECTED)
                 .pointer_events(PointerEvents::None)
                 .bind_translate_x(&shown),
         )
@@ -426,7 +426,17 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                         .gap_1()
                         .py_2()
                         .px_4()
-                        .child(text(item.icon).text_size(px(18.0)))
+                        .child(
+                            text(item.icon)
+                                .text_size(px(18.0))
+                                .text_color(move || {
+                                    if active() {
+                                        colors::TAB_ACTIVE
+                                    } else {
+                                        colors::MUTED
+                                    }
+                                }),
+                        )
                         .child(
                             text(tr(item.title))
                                 .text_size(px(11.0))
@@ -434,7 +444,7 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                                 .style_when(active, |s| s.font_weight(FontWeight::SEMIBOLD))
                                 .text_color(move || {
                                     if active() {
-                                        colors::TEXT
+                                        colors::TAB_ACTIVE
                                     } else {
                                         colors::MUTED
                                     }
@@ -1109,7 +1119,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 16] = [
+const CHANGES: [(&str, &str); 17] = [
+    ("1.0.19", "home.change_1019"),
     ("1.0.18", "home.change_1018"),
     ("1.0.17", "home.change_1017"),
     ("1.0.16", "home.change_1016"),
