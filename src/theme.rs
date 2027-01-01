@@ -55,10 +55,6 @@ pub(crate) mod colors {
     pub(crate) const ACCENT_FILL: AdaptiveColor = tone(rgb(0x62dc2e), rgb(0x62dc2e));
     /// What sits on the accent fill (`on-brand`).
     pub(crate) const ON_ACCENT: AdaptiveColor = tone(rgb(0x0b2203), rgb(0x0b2203));
-    /// The selected tab's label in the bottom bar: the text colour in light,
-    /// the bright brand green in dark, where muted text on the dark sheet
-    /// would leave no selected state to see.
-    pub(crate) const TAB_ACTIVE: AdaptiveColor = tone(rgb(0x0e1412), rgb(0x62dc2e));
     /// A whisper of the text color under the pointer (`hover`).
     pub(crate) const HOVER: AdaptiveColor = tone(rgb_a(0x0e1412, 0.05), rgb_a(0xf2f5f3, 0.05));
     /// The dimmed page behind a dialog, the same in both appearances
@@ -90,7 +86,7 @@ pub(crate) mod tints {
 
 /// Translucent fills for floating glass surfaces.
 pub(crate) mod glass {
-    use super::{AdaptiveColor, rgb_a, tone};
+    use super::{AdaptiveColor, rgb, rgb_a, tone};
 
     /// The fallback tint under a floating toolbar's glass material: nearly
     /// clear in light, so the `glassEffect` material (Liquid Glass on iOS 26+,
@@ -106,10 +102,10 @@ pub(crate) mod glass {
     /// in light appearance, a faint one in dark — but strong enough there to
     /// trace the capsule against the bar's own dark sheet.
     pub(crate) const BORDER: AdaptiveColor = tone(rgb_a(0xffffff, 0.62), rgb_a(0xffffff, 0.28));
-    /// The selected tab's pill in the bottom bar: the brand tint in light;
-    /// in dark, a brighter, denser green wash that reads against the bar's
-    /// own dark sheet, where the ordinary 14 % brand tint would vanish.
-    pub(crate) const SELECTED: AdaptiveColor = tone(rgb_a(0x3aab0e, 0.11), rgb_a(0x62dc2e, 0.26));
+    /// The selected tab's pill in the bottom bar: solid, in the accent
+    /// button's green — the accent fill in light, the button gradient's base
+    /// in dark — so the selected tab reads exactly like the primary button.
+    pub(crate) const SELECTED: AdaptiveColor = tone(rgb(0x62dc2e), rgb(0x64e437));
 }
 
 /// Corner radii (`theme.json`'s `radius-card`, `radius`, `radius-control`).

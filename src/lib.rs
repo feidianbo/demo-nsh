@@ -431,7 +431,7 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                                 .text_size(px(18.0))
                                 .text_color(move || {
                                     if active() {
-                                        colors::TAB_ACTIVE
+                                        colors::ON_ACCENT
                                     } else {
                                         colors::MUTED
                                     }
@@ -444,7 +444,7 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                                 .style_when(active, |s| s.font_weight(FontWeight::SEMIBOLD))
                                 .text_color(move || {
                                     if active() {
-                                        colors::TAB_ACTIVE
+                                        colors::ON_ACCENT
                                     } else {
                                         colors::MUTED
                                     }
@@ -1119,7 +1119,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 17] = [
+const CHANGES: [(&str, &str); 18] = [
+    ("1.0.20", "home.change_1020"),
     ("1.0.19", "home.change_1019"),
     ("1.0.18", "home.change_1018"),
     ("1.0.17", "home.change_1017"),
