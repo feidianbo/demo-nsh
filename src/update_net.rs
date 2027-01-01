@@ -335,18 +335,46 @@ impl DownloadJob {
     }
 }
 
-/// Hands a verified staged APK to Android's package installer. Uses the
-/// runtime's `FilesProvider`, which serves the app's own cache directory,
-/// so no extra content provider or custom permission is needed.
+/// What handing the APK to the platform's installer answered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InstallOutcome {
+    /// The installer reported `RESULT_OK`: the package was installed.
+    Installed,
+    /// The user backed out of the installer's screen (`RESULT_CANCELED`).
+    /// Only Android has an installer screen to back out of.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Cancelled,
+    /// The installer could not be started or reported a failure. The desktop
+    /// installers do not report back, so only Android constructs it.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Failed(String),
+}
+
+/// Hands a verified staged APK to Android's package installer and waits for
+/// the installer's answer. Uses the runtime's `FilesProvider`, which serves
+/// the app's own cache directory, so no extra content provider or custom
+/// permission is needed.
+///
+/// `with_env` is synchronous, so the intent is built and `start_for_result`
+/// is called on this thread; awaiting the returned future is what waits for
+/// the installer's answer.
 #[cfg(target_os = "android")]
-pub fn launch_apk_installer(apk: &Path) -> Result<(), String> {
+pub fn launch_apk_installer(
+    apk: &Path,
+) -> Result<
+    impl std::future::Future<Output = InstallOutcome> + Send + 'static + use<>,
+    String,
+> {
     use nsh::{
         activity,
         jni::objects::{JObject, JValue},
         with_env,
     };
 
-    const FLAG_GRANT_READ_URI_PERMISSION: i32 = 1 << 17;
+    // Intent.FLAG_GRANT_READ_URI_PERMISSION (0x00000001). Not 1 << 17,
+    // which is FLAG_ACTIVITY_REORDER_TO_FRONT: without this flag the
+    // installer cannot read the content:// URI and exits at once.
+    const FLAG_GRANT_READ_URI_PERMISSION: i32 = 1 << 0;
     let apk = apk.to_path_buf();
     with_env(|env| {
         let uri = activity::content_uri(env, &apk)
@@ -396,8 +424,43 @@ pub fn launch_apk_installer(apk: &Path) -> Result<(), String> {
             return Err(nsh::jni::errors::Error::NullPtr("no activity can install APKs"));
         }
         // Launch the system installer; its own task shows the install UI.
-        let _ = activity::start_for_result(env, &intent);
-        Ok(())
+        // Keep the future: it answers with the installer's result, and the
+        // caller waits for it to tell a finished install from a failure.
+        // Boxed to a `'static` trait object: `start_for_result`'s future
+        // only holds a `oneshot::Receiver`, but Rust 2024's capture rules
+        // make its type carry the lifetimes of `env` and `intent`, which do
+        // not outlive this closure.
+        let launched: std::pin::Pin<
+            Box<
+                dyn std::future::Future<
+                        Output = Result<activity::ActivityResult, activity::ActivityError>,
+                    > + Send
+                    + 'static,
+            >,
+        > = Box::pin(activity::start_for_result(env, &intent));
+        Ok(launched)
     })
     .map_err(|e| format!("cannot launch Android installer: {e}"))
+    .map(|launched| {
+        // The installer answers with `RESULT_OK` once the package was
+        // installed and `RESULT_CANCELED` when the user backed out of its
+        // screen. Anything else is an install that did not happen.
+        use nsh::activity::ActivityResult;
+        async move {
+            match launched.await {
+                Ok(ActivityResult { code, .. }) if code == nsh::activity::RESULT_OK => {
+                    InstallOutcome::Installed
+                }
+                Ok(ActivityResult { code, .. }) if code == nsh::activity::RESULT_CANCELED => {
+                    InstallOutcome::Cancelled
+                }
+                Ok(ActivityResult { code, .. }) => {
+                    InstallOutcome::Failed(format!("Android installer failed (result {code})"))
+                }
+                Err(error) => {
+                    InstallOutcome::Failed(format!("Android installer failed: {error}"))
+                }
+            }
+        }
+    })
 }
