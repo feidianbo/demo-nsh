@@ -1,0 +1,145 @@
+<mxfile host="39dbf7e7d5532e55">
+  <diagram id="page-relations" name="页面关系">
+    <mxGraphModel dx="496" dy="761" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="app" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1F2937;fontColor=#FFFFFF;strokeColor=#111827;fontSize=12;arcSize=12;" value="&lt;b&gt;App（根组件 · src/lib.rs）&lt;/b&gt;&lt;br&gt;tab · count · section · selected · appearance · language&lt;br&gt;notifications · haptics · answer · dialog_open · updates" vertex="1">
+          <mxGeometry height="70" width="400" x="400" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="phone" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0369A1;fontSize=12;arcSize=12;" value="&lt;b&gt;phone_shell（手机外壳）&lt;/b&gt;&lt;br&gt;内容铺到屏幕边缘，遵守安全区&lt;br&gt;底部悬浮玻璃标签栏 · 4 个目的地" vertex="1">
+          <mxGeometry height="80" width="360" x="200" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#6D28D9;fontSize=12;arcSize=12;" value="&lt;b&gt;desktop_shell（桌面外壳）&lt;/b&gt;&lt;br&gt;左侧边栏（4 个目的地）&lt;br&gt;顶部面包屑：页面 › 目的地 › 二级栏目" vertex="1">
+          <mxGeometry height="80" width="360" x="640" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="pages" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#94A3B8;verticalAlign=top;align=left;spacingLeft=12;spacingTop=4;fontSize=12;fontColor=#475569;pointerEvents=0;movable=0;resizable=0;connectable=0;" value="一级页面 · 由 tab 信号选择（dynamic 重建，状态保存在 App 里）" vertex="1">
+          <mxGeometry height="230" width="1120" x="40" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="home" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontSize=12;align=left;spacingLeft=10;arcSize=8;" value="&lt;b&gt;首页 Home · tab 0&lt;/b&gt;&lt;br&gt;计数器卡片：点按 / 重置（count）&lt;br&gt;二级栏目入口 ×3：&lt;br&gt;界面结构 · 状态保持 · 导航方式&lt;br&gt;当前屏幕 · 快速上手 · 打包目标&lt;br&gt;最近更新 · 数据列表" vertex="1">
+          <mxGeometry height="150" width="240" x="70" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="discover" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontSize=12;align=left;spacingLeft=10;arcSize=8;" value="&lt;b&gt;发现 Discover · tab 1&lt;/b&gt;&lt;br&gt;主题列表：点一行高亮（selected）" vertex="1">
+          <mxGeometry height="150" width="240" x="350" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="dialog" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontSize=12;align=left;spacingLeft=10;arcSize=8;" value="&lt;b&gt;对话框 Dialog · tab 2&lt;/b&gt;&lt;br&gt;系统对话框：警告框 · 操作菜单&lt;br&gt;· 重命名&lt;br&gt;自绘对话框：发布确认&lt;br&gt;上次结果（answer）" vertex="1">
+          <mxGeometry height="150" width="240" x="630" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="settings" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;fontSize=12;align=left;spacingLeft=10;arcSize=8;" value="&lt;b&gt;设置 Settings · tab 3&lt;/b&gt;&lt;br&gt;外观：跟随系统 / 浅色 / 深色&lt;br&gt;语言：跟随系统 / English /&lt;br&gt;简体中文 / 日本語&lt;br&gt;反馈：通知 · 触感反馈&lt;br&gt;关于：平台 · 系统 · 设备类型 · 版本&lt;br&gt;检查更新行（Web 不显示）" vertex="1">
+          <mxGeometry height="150" width="240" x="910" y="355" as="geometry" />
+        </mxCell>
+        <mxCell id="section" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#7E22CE;fontSize=12;align=left;spacingLeft=10;spacingTop=6;verticalAlign=top;arcSize=8;" value="&lt;b&gt;二级栏目页 · section_page&lt;/b&gt;&lt;br&gt;首页 NavStack 的顶层（NavPage，Slide 动画）&lt;br&gt;栏目：界面结构 / 状态保持 / 导航方式&lt;br&gt;返回按钮 + 标题 + 说明卡片&lt;br&gt;测试数据列表：16 行，可上下滚动&lt;br&gt;桌面面包屑多一级：… › 首页 › 栏目" vertex="1">
+          <mxGeometry height="190" width="300" x="40" y="620" as="geometry" />
+        </mxCell>
+        <mxCell id="sysDialog" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#C2410C;fontSize=12;align=left;spacingLeft=10;arcSize=8;" value="&lt;b&gt;系统对话框（NSH alert_dialog）&lt;/b&gt;&lt;br&gt;警告框 · 操作菜单&lt;br&gt;重命名（带输入框）" vertex="1">
+          <mxGeometry height="95" width="230" x="370" y="620" as="geometry" />
+        </mxCell>
+        <mxCell id="customDialog" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#C2410C;fontSize=12;align=left;spacingLeft=10;arcSize=8;" value="&lt;b&gt;自绘对话框 dialog()&lt;/b&gt;&lt;br&gt;发布确认卡片：发布 / 暂不发布&lt;br&gt;点遮罩或 Esc 视为 cancel" vertex="1">
+          <mxGeometry height="95" width="240" x="630" y="620" as="geometry" />
+        </mxCell>
+        <mxCell id="answer" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF9C3;strokeColor=#A16207;fontSize=12;align=left;spacingLeft=10;arcSize=8;" value="&lt;b&gt;上次结果 answer&lt;/b&gt;&lt;br&gt;关闭后写回动作 id（publish / not now / cancel …）&lt;br&gt;或输入文本，显示在“上次结果”行" vertex="1">
+          <mxGeometry height="70" width="500" x="370" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="updates" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#15803D;fontSize=12;align=left;spacingLeft=10;spacingTop=6;verticalAlign=top;arcSize=8;" value="&lt;b&gt;更新（Updates）&lt;/b&gt;&lt;br&gt;手机：设置页行内检查 / 进度 / 安装&lt;br&gt;Android：下载后交给系统安装器&lt;br&gt;桌面：update_dialog 浮层，&lt;br&gt;盖在当前页上（NSH 提示）&lt;br&gt;Web 不更新" vertex="1">
+          <mxGeometry height="190" width="250" x="910" y="620" as="geometry" />
+        </mxCell>
+        <mxCell id="notes" parent="1" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#FEFCE8;strokeColor=#CA8A04;fontSize=12;align=left;spacingLeft=12;spacingTop=6;verticalAlign=top;arcSize=8;" value="&lt;b&gt;导航约定&lt;/b&gt;&lt;br&gt;• 4 个一级页面由 tab 共享，底部标签栏与侧边栏驱动同一个 tab&lt;br&gt;• 二级栏目属于首页标签：切到别的标签再回来，栏目仍然打开&lt;br&gt;• 二级栏目页在 NavStack 中滑动 push / pop；返回按钮、系统返回、滑动都能关闭&lt;br&gt;• 弹窗是页面内的浮层，不占 tab；关闭后把结果写回 App 状态" vertex="1">
+          <mxGeometry height="100" width="1120" x="40" y="860" as="geometry" />
+        </mxCell>
+        <mxCell id="e_app_phone" edge="1" parent="1" source="app" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#0369A1;fontSize=11;labelBackgroundColor=#FFFFFF;" target="phone" value="is_desktop() = false">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="520" y="140" />
+              <mxPoint x="380" y="140" />
+            </Array>
+            <mxPoint x="520" y="110" as="sourcePoint" />
+            <mxPoint x="380" y="170" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_app_desktop" edge="1" parent="1" source="app" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#6D28D9;fontSize=11;labelBackgroundColor=#FFFFFF;" target="desktop" value="is_desktop() = true">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="680" y="140" />
+              <mxPoint x="820" y="140" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_phone_pages" edge="1" parent="1" source="phone" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#475569;fontSize=11;labelBackgroundColor=#FFFFFF;" target="pages" value="底部标签栏 · tab 0–3">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="380" y="250" as="sourcePoint" />
+            <mxPoint x="320" y="300" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_desktop_pages" edge="1" parent="1" source="desktop" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#475569;fontSize=11;labelBackgroundColor=#FFFFFF;" target="pages" value="侧边栏 · tab 0–3">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="820" y="250" as="sourcePoint" />
+            <mxPoint x="880" y="300" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_home_section" edge="1" parent="1" source="home" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#7E22CE;fontSize=11;labelBackgroundColor=#FFFFFF;" target="section" value="点栏目行：section.set(Some(i))&lt;br&gt;NavPage 滑动 push">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="142" y="570" />
+              <mxPoint x="115" y="570" />
+            </Array>
+            <mxPoint x="142" y="505" as="sourcePoint" />
+            <mxPoint x="115" y="620" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_section_home" edge="1" parent="1" source="section" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;dashed=1;strokeColor=#7E22CE;fontSize=11;labelBackgroundColor=#FFFFFF;" target="home" value="返回 / 系统返回 / 滑动 pop&lt;br&gt;on_dismiss → section.set(None)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="220" y="570" />
+              <mxPoint x="238" y="570" />
+            </Array>
+            <mxPoint x="220" y="620" as="sourcePoint" />
+            <mxPoint x="238" y="505" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_dialog_sys" edge="1" parent="1" source="dialog" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#C2410C;fontSize=11;labelBackgroundColor=#FFFFFF;" target="sysDialog" value="alert_dialog().show()">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="630" y="480" />
+              <mxPoint x="485" y="480" />
+              <mxPoint x="485" y="560" />
+            </Array>
+            <mxPoint x="630" y="480" as="sourcePoint" />
+            <mxPoint x="485" y="620" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_dialog_custom" edge="1" parent="1" source="dialog" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#C2410C;fontSize=11;labelBackgroundColor=#FFFFFF;" target="customDialog" value="open.set(true)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="750" y="505" as="sourcePoint" />
+            <mxPoint x="750" y="620" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_sys_answer" edge="1" parent="1" source="sysDialog" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#A16207;fontSize=11;labelBackgroundColor=#FFFFFF;" target="answer" value="关闭后写回">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="485" y="730" />
+              <mxPoint x="520" y="730" />
+            </Array>
+            <mxPoint x="485" y="715" as="sourcePoint" />
+            <mxPoint x="520" y="760" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_custom_answer" edge="1" parent="1" source="customDialog" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#A16207;fontSize=11;labelBackgroundColor=#FFFFFF;" target="answer" value="关闭后写回">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="750" y="730" />
+              <mxPoint x="745" y="730" />
+            </Array>
+            <mxPoint x="750" y="715" as="sourcePoint" />
+            <mxPoint x="745" y="760" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_settings_updates" edge="1" parent="1" source="settings" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#15803D;fontSize=11;labelBackgroundColor=#FFFFFF;" target="updates" value="检查更新 / 下载 / 安装">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1030" y="505" as="sourcePoint" />
+            <mxPoint x="1035" y="620" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
