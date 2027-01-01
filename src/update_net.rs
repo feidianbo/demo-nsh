@@ -169,7 +169,9 @@ impl CheckJob {
             .unwrap_or_else(|e| e.into_inner())
             .take()
             .ok_or_else(|| Failure::Message("check cancelled".to_owned()))?;
-        task.await.map_err(|_| Failure::Message("check cancelled".to_owned()))
+        // The task's own output carries the real failure (timeout, HTTP
+        // status, a parse error); never mask it as a cancel.
+        task.await
     }
 }
 
@@ -325,9 +327,11 @@ impl DownloadJob {
             .unwrap_or_else(|e| e.into_inner())
             .take()
             .ok_or_else(|| Failure::Message("download cancelled".to_owned()))?;
+        // The task's own output carries the real failure (HTTP status, digest
+        // mismatch, write error); never mask it as a cancel.
         handle
             .await
-            .map_err(|_| Failure::Message("download cancelled".to_owned()))?
+            .map_err(|e| Failure::Message(format!("download: {e}")))?
     }
 }
 
