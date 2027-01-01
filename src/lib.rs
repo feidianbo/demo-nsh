@@ -599,31 +599,55 @@ fn title_block(
     desktop: bool,
     opacity: AnimatedValue,
 ) -> impl IntoElement {
+    title_bar(title, subtitle, desktop, opacity, None)
+}
+
+/// A [`title_block`] with an optional button in front of the title (a
+/// subsection's Back button). The button shares the title's line, so the bar
+/// keeps the Home page's height, and it fades with the bar. Once the bar is
+/// hidden the button stops taking touches too (Android skips views at
+/// alpha 0 in its hit test), so Back is reached by scrolling back to the top
+/// or with the system back button.
+fn title_bar(
+    title: &'static str,
+    subtitle: &'static str,
+    desktop: bool,
+    opacity: AnimatedValue,
+    leading: Option<AnyElement>,
+) -> impl IntoElement {
+    let gap = if desktop { 32.0 } else { 16.0 };
     view()
         .h(px(104.0))
         .bg(glass::HEADER)
         .backdrop_blur(px(20.0))
-        .border_b_1()
-        .border_b_color(colors::LINE)
         .pointer_events(PointerEvents::BoxNone)
         .bind_opacity(&opacity)
         .child(
             view()
-                .flex_col()
-                .gap_1()
+                .flex_row()
+                .items_center()
+                .gap_2()
                 .pt_6()
                 .pb_4()
-                .px(px(if desktop { 32.0 } else { 16.0 }))
+                .px(px(gap))
+                .when_some(leading, |v, leading| v.child(leading))
                 .child(
-                    text(tr(title))
-                        .text_size(px(if desktop { 26.0 } else { 32.0 }))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(colors::TEXT),
-                )
-                .child(
-                    text(tr(subtitle))
-                        .text_size(px(14.0))
-                        .text_color(colors::MUTED),
+                    view()
+                        .flex_col()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .gap_1()
+                        .child(
+                            text(tr(title))
+                                .text_size(px(if desktop { 26.0 } else { 32.0 }))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(colors::TEXT),
+                        )
+                        .child(
+                            text(tr(subtitle))
+                                .text_size(px(14.0))
+                                .text_color(colors::MUTED),
+                        ),
                 ),
         )
 }
@@ -633,12 +657,20 @@ fn title_opacity() -> AnimatedValue {
     animated_value(1.0)
 }
 
-/// How much the scroll offset has to move before the title fades out.
-const TITLE_SCROLL_SLOP: f32 = 2.0;
+/// How much the scroll offset has to move before the title fades out. Any
+/// upward movement counts, so the bar starts leaving before the content
+/// slides under it.
+const TITLE_SCROLL_SLOP: f32 = 0.0;
 
 /// The scroll offset at or below which the title fades back in: the top of
 /// the page's content.
-const TITLE_REVEAL_OFFSET: f32 = 4.0;
+const TITLE_REVEAL_OFFSET: f32 = 0.0;
+
+/// How long the title takes to fade out, and to fade back in. The fade-out
+/// is quick so a half-transparent bar does not sit over the content that
+/// scrolls up beneath it.
+const TITLE_FADE_OUT_MS: f32 = 120.0;
+const TITLE_FADE_IN_MS: f32 = 220.0;
 
 /// Update the title's opacity from a scroll offset: fade out on upward
 /// scrolling (content moving up, offset growing); fade back in only when the
@@ -667,7 +699,12 @@ fn title_on_scroll(opacity: &AnimatedValue, state: Stored<(f32, f32)>, offset: f
                 s.0 = offset;
             }
         });
-        opacity.timing(target, 220.0, Easing::EaseInOut);
+        let ms = if target == 1.0 {
+            TITLE_FADE_IN_MS
+        } else {
+            TITLE_FADE_OUT_MS
+        };
+        opacity.timing(target, ms, Easing::EaseInOut);
     }
 }
 
@@ -1043,52 +1080,57 @@ fn subsection_row(
         )
 }
 
-/// A subsection page: a Back button, the subsection's title and summary,
-/// then a card holding its note. Back returns to the Home page, keeping the
-/// Home page's state.
+/// A subsection page: a Back button beside the subsection's title and
+/// summary in a title bar that hides while scrolling, then a card holding
+/// its note. Back returns to the Home page, keeping the Home page's state.
+/// The bar is the same floating, scroll-fading one the Home page has.
 fn section_page(
     index: usize,
     open: Signal<Option<usize>>,
     desktop: bool,
 ) -> impl IntoElement {
     let item = &SECTIONS[index];
+    let opacity = title_opacity();
+    let last = stored((0.0_f32, 1.0_f32));
+    let on_scroll = {
+        let opacity = opacity.clone();
+        move |e: &ScrollEvent| title_on_scroll(&opacity, last, e.offset.y.0)
+    };
     view()
+        .relative()
         .flex_1()
         .flex_col()
         .min_h(px(0.0))
         .bg(colors::BACKGROUND)
         .child(
-            page_column(desktop)
-                .gap_2()
-                .pt_6()
-                .pb_4()
-                .child(
-                    view()
-                        .flex_row()
-                        .items_center()
-                        .child(button("home.back", ButtonVariant::Secondary, move || {
+            view()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .z_index(1)
+                .child(title_bar(
+                    item.title,
+                    item.subtitle,
+                    desktop,
+                    opacity,
+                    Some(
+                        button("home.back", ButtonVariant::Secondary, move || {
                             open.set(None)
-                        })),
-                )
-                .child(
-                    text(tr(item.title))
-                        .text_size(px(if desktop { 26.0 } else { 32.0 }))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(colors::TEXT),
-                )
-                .child(
-                    text(tr(item.subtitle))
-                        .text_size(px(14.0))
-                        .text_color(colors::MUTED),
-                ),
+                        })
+                        .into_element(),
+                    ),
+                )),
         )
         .child(
             scroll()
                 .flex_1()
                 .min_h(px(0.0))
+                .on_scroll(on_scroll)
                 .test_id("section-scroll")
                 .child(
                 page_column(desktop)
+                    .pt(px(104.0))
                     .gap_4()
                     .when(desktop, |v| v.pb_8())
                     .when(!desktop, |v| {
@@ -1301,7 +1343,7 @@ fn discover_page(selected: Signal<usize>, desktop: bool) -> impl IntoElement {
 /// phone screen holds, so the page can be scrolled up and down. Each card
 /// repeats the same rows, numbered from one, so every entry stays visible as
 /// the list scrolls.
-const SECTION_ENTRIES: usize = 16;
+const SECTION_ENTRIES: usize = 50;
 
 /// The test data on Home's data list: a name, the key of its status and a
 /// value (already formatted).
