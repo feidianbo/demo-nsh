@@ -1216,7 +1216,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 21] = [
+const CHANGES: [(&str, &str); 22] = [
+    ("1.0.24", "home.change_1024"),
     ("1.0.23", "home.change_1023"),
     ("1.0.22", "home.change_1022"),
     ("1.0.21", "home.change_1021"),
