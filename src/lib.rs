@@ -1083,7 +1083,11 @@ fn section_page(
                 ),
         )
         .child(
-            scroll().flex_1().min_h(px(0.0)).child(
+            scroll()
+                .flex_1()
+                .min_h(px(0.0))
+                .test_id("section-scroll")
+                .child(
                 page_column(desktop)
                     .gap_4()
                     .when(desktop, |v| v.pb_8())
@@ -1098,8 +1102,54 @@ fn section_page(
                                 .text_size(px(15.0))
                                 .text_color(colors::TEXT),
                         ),
+                    ))
+                    .child(card(
+                        "home.section_list_title",
+                        "home.section_list_subtitle",
+                        rows()
+                            .child(column_header(true))
+                            .children((0..SECTION_ENTRIES).map(|index| {
+                                let (name, status, value) =
+                                    RECORDS[index % RECORDS.len()];
+                                let name =
+                                    format!("{} · {}", name, index + 1);
+                                section_row(index == 0, name, status, value)
+                            })),
                     )),
             ),
+        )
+}
+
+/// One row of a Home subsection's test list: its name, its status (a key)
+/// and its value.
+fn section_row(
+    first: bool,
+    name: String,
+    status: &'static str,
+    value: &'static str,
+) -> impl IntoElement {
+    row(first)
+        .child(
+            text(name)
+                .flex_1()
+                .text_size(px(15.0))
+                .tabular_nums()
+                .text_color(colors::TEXT),
+        )
+        .child(
+            text(tr(status))
+                .w(px(STATUS_COLUMN))
+                .text_size(px(14.0))
+                .text_color(colors::MUTED),
+        )
+        .child(
+            text(value.to_owned())
+                .w(px(VALUE_COLUMN))
+                .text_size(px(15.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .tabular_nums()
+                .text_color(colors::TEXT)
+                .text_end(),
         )
 }
 
@@ -1124,7 +1174,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 20] = [
+const CHANGES: [(&str, &str); 21] = [
+    ("1.0.23", "home.change_1023"),
     ("1.0.22", "home.change_1022"),
     ("1.0.21", "home.change_1021"),
     ("1.0.20", "home.change_1020"),
@@ -1245,6 +1296,12 @@ fn discover_page(selected: Signal<usize>, desktop: bool) -> impl IntoElement {
                 ),
         )
 }
+
+/// The test data on a Home subsection's page: one row per entry, more than a
+/// phone screen holds, so the page can be scrolled up and down. Each card
+/// repeats the same rows, numbered from one, so every entry stays visible as
+/// the list scrolls.
+const SECTION_ENTRIES: usize = 16;
 
 /// The test data on Home's data list: a name, the key of its status and a
 /// value (already formatted).

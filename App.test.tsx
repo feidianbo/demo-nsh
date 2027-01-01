@@ -60,6 +60,14 @@ test("phone: a Home subsection opens and Back returns", async () => {
   expect(app.shows("Data list")).toBe(false);
   expect(app.texts()).toContain("Home");
 
+  // A subsection's page lists test data long enough to scroll: the first
+  // entries show at once, the last only after scrolling down.
+  expect(app.texts()).toContain("Test data");
+  expect(app.texts()).toContain("A-1024 · 1");
+  expect(app.shows("A-1025 · 2")).toBe(true);
+  await app.scroll("id:section-scroll", 600);
+  expect(app.shows("A-1028 · 13")).toBe(true);
+
   // Back returns to Home with its state kept.
   await app.press("Back");
   await app.waitFor("Data list");

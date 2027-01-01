@@ -48,6 +48,7 @@ home:
   status_canceled: Canceled
   status_refund: Refunded
   change_1013: The bottom tab highlight covers the icon and label together
+  change_1023: Home subsection pages now include a test data list that scrolls up and down
   change_1022: Fixed the system installer not appearing after a phone update finished downloading, and fixed another page showing through at the screen edge when coming back from a subsection page
   change_1021: Update checks now show status and download progress inline in Settings instead of a pop-up, and check/download failures report their real cause
   change_1020: The selected tab's pill is now solid green to match the buttons, with the selected icon and label in the button's dark text colour
@@ -80,6 +81,8 @@ home:
   section_nav_body: A subsection is shown in place of the Home page while the tab bar stays where it is. Back returns to Home; switching to another tab and back keeps the subsection open.
   section_detail_title: In short
   section_detail_subtitle: A note on this section.
+  section_list_title: Test data
+  section_list_subtitle: A set of test data, long enough to scroll up and down.
   back: Back
 
 discover:

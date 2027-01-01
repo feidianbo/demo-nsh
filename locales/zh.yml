@@ -48,6 +48,7 @@ home:
   status_canceled: 已取消
   status_refund: 已退款
   change_1013: 底部导航栏的选中背景覆盖图标和文字
+  change_1023: 首页二级栏目页新增可上下滑动的测试数据列表
   change_1022: 修复手机上更新下载完成后不弹出系统安装器的问题，并修复进入二级栏目返回时页面边缘露出另一页内容的问题
   change_1021: 检查更新改为在设置页行内显示状态与下载进度、不再弹窗，并修正更新检查与下载失败时错误被掩盖的问题
   change_1020: 底部导航栏选中标签的背景改为与按钮一致的实心绿色，选中图标与文字改用按钮上的深色文字
@@ -80,6 +81,8 @@ home:
   section_nav_body: 二级栏目会盖在首页的位置上显示，底部标签栏留在原处。点“返回”回到首页；切到别的标签再切回来，二级栏目仍然开着。
   section_detail_title: 说明
   section_detail_subtitle: 关于这个栏目。
+  section_list_title: 测试数据
+  section_list_subtitle: 一组测试数据，上下滑动可以看到更多条目。
   back: 返回
 
 discover:
