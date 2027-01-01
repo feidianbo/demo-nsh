@@ -67,6 +67,10 @@ test("phone: a Home subsection opens and Back returns", async () => {
   expect(app.shows("A-1025 · 2")).toBe(true);
   await app.scroll("id:section-scroll", 600);
   expect(app.shows("A-1028 · 13")).toBe(true);
+  // The list holds fifty rows, so scrolling further down still moves.
+  expect(app.texts().filter((t) => t.includes("·")).length).toBe(50);
+  await app.scroll("id:section-scroll", 4000);
+  expect(app.shows("A-1025 · 50")).toBe(true);
 
   // Back returns to Home with its state kept.
   await app.press("Back");
