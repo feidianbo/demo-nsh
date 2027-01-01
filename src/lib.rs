@@ -156,6 +156,27 @@ pub fn App() -> impl IntoElement {
     // The language Settings picked: `None` follows the user's.
     let language = signal(None::<&'static str>);
 
+    // The floating tab bar's slide: 0 shows it at the foot of the screen, and
+    // the bar's own laid-out height (the capsule plus the safe-area gap under
+    // it) pushes it just below the edge. Opening a Home subsection pushes it
+    // down out of sight; coming back brings it up again.
+    let tab_bar_slide = animated_value(0.0);
+    // The bar's height as laid out (0 before the first layout): how far the
+    // slide has to travel to clear the capsule.
+    let tab_bar_height = signal(0.0_f32);
+    effect({
+        let tab_bar_slide = tab_bar_slide.clone();
+        move || {
+            let hide = tab.get() == 0 && section.get().is_some();
+            let distance = tab_bar_height.get();
+            tab_bar_slide.timing(
+                if hide { distance } else { 0.0 },
+                TAB_BAR_SLIDE_MS,
+                Easing::EaseInOut,
+            );
+        }
+    });
+
     // The idiom does not change while the app runs, so the layout is chosen
     // once here; the page a signal selects is rebuilt reactively below.
     let desktop = is_desktop();
@@ -204,7 +225,7 @@ pub fn App() -> impl IntoElement {
             let shell = if desktop {
                 desktop_shell(tab, section, body).into_element()
             } else {
-                phone_shell(tab, body).into_element()
+                phone_shell(tab, section, tab_bar_slide, tab_bar_height, body).into_element()
             };
             // The update dialog sits over whichever page shows on the
             // desktops (NSH's prompt). On the phones the check and its
@@ -224,6 +245,15 @@ pub fn App() -> impl IntoElement {
 /// the bar.
 const PHONE_BAR_CLEARANCE: f32 = 84.0;
 
+/// The gap under the floating tab bar (the safe area plus this): the slide
+/// that hides the bar has to clear the capsule by this much so none of it
+/// stays on screen.
+const TAB_BAR_SAFE_GAP: f32 = 8.0;
+
+/// How long the tab bar takes to slide down out of sight when a Home
+/// subsection opens, and to slide back up when it closes.
+const TAB_BAR_SLIDE_MS: f32 = 260.0;
+
 /// A page's column of content: the phone's 16pt gutters, and on a desktop a
 /// centred column at most 720pt wide with 32pt gutters. The navigation stack
 /// itself runs full width, so its slide transition has no edge for the page
@@ -240,7 +270,18 @@ fn page_column(desktop: bool) -> View {
 /// area. The content runs behind the bar to the screen's bottom edge and the
 /// bar's own area is clear, so the glass floats over the page and blurs what
 /// scrolls past it. A gap keeps the bar above the home indicator.
-fn phone_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
+///
+/// The bar slides down out of sight while a Home subsection is open (the
+/// slide comes from [`tab_bar_slide`] in [`App`]) and comes back up when the
+/// subsection closes. [`tab_bar_height`] records the bar's laid-out height so
+/// the slide covers the capsule and the gap under it.
+fn phone_shell(
+    tab: Signal<usize>,
+    section: Signal<Option<usize>>,
+    tab_bar_slide: AnimatedValue,
+    tab_bar_height: Signal<f32>,
+    body: AnyElement,
+) -> impl IntoElement {
     view()
         .relative()
         .flex_1()
@@ -260,10 +301,20 @@ fn phone_shell(tab: Signal<usize>, body: AnyElement) -> impl IntoElement {
                 .left_0()
                 .right_0()
                 .bottom_0()
-                .pointer_events(PointerEvents::BoxNone)
-                .pb_safe_area_plus(px(8.0))
+                .pointer_events(move || {
+                    if tab.get() == 0 && section.get().is_some() {
+                        PointerEvents::None
+                    } else {
+                        PointerEvents::BoxNone
+                    }
+                })
+                .pb_safe_area_plus(px(TAB_BAR_SAFE_GAP))
                 .px_4()
-                .child(bottom_tab_bar(tab)),
+                .on_layout(move |frame: &Bounds<Points>| {
+                    tab_bar_height.set(frame.size.height.0);
+                })
+                .bind_translate_y(&tab_bar_slide)
+                .child(bottom_tab_bar(tab, section)),
         )
 }
 
@@ -339,7 +390,7 @@ fn desktop_shell(
 /// specular rim, and a near-clear tint backs the backdrop blur where the
 /// platform has no glass material. No outer shadow, so nothing draws outside
 /// the capsule's shape.
-fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
+fn bottom_tab_bar(tab: Signal<usize>, section: Signal<Option<usize>>) -> impl IntoElement {
     // The capsule's padding and border, and the gap between tab slots.
     const PAD: f32 = 4.0;
     const GAP: f32 = 4.0;
@@ -415,6 +466,10 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
         )
         .children(DESTINATIONS.iter().enumerate().map(|(index, item)| {
             let active = move || tab.get() == index;
+            // The bar is slid out of sight while a Home subsection is open:
+            // its tabs take no presses either, so a touch there reaches the
+            // page instead of a bar that is not on screen.
+            let hidden = move || tab.get() == 0 && section.get().is_some();
             view()
                 .flex_1()
                 .flex_col()
@@ -425,7 +480,12 @@ fn bottom_tab_bar(tab: Signal<usize>) -> impl IntoElement {
                     selected: active(),
                     ..AccessibilityState::default()
                 })
-                .on_press(move || tab.set(index))
+                .disabled(hidden)
+                .on_press(move || {
+                    if !hidden() {
+                        tab.set(index);
+                    }
+                })
                 .child(
                     view()
                         .flex_col()
@@ -1216,7 +1276,8 @@ const TARGETS: [(&str, &str); 6] = [
 
 /// The latest releases, newest first: the version, and the key of what
 /// changed.
-const CHANGES: [(&str, &str); 22] = [
+const CHANGES: [(&str, &str); 23] = [
+    ("1.0.25", "home.change_1025"),
     ("1.0.24", "home.change_1024"),
     ("1.0.23", "home.change_1023"),
     ("1.0.22", "home.change_1022"),
