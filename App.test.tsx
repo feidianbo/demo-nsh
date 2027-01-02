@@ -60,6 +60,14 @@ test("phone: a Home subsection opens and Back returns", async () => {
   expect(app.shows("Data list")).toBe(false);
   expect(app.texts()).toContain("Home");
 
+  // While a subsection is open the tab bar slides down out of sight: its
+  // tabs are disabled and take no presses.
+  const tabsHidden = app
+    .accessibility()!
+    .children.filter((c) => c.role === "tab");
+  expect(tabsHidden.length).toBe(4);
+  expect(tabsHidden.every((t) => t.disabled)).toBe(true);
+
   // A subsection's page lists test data long enough to scroll: the first
   // entries show at once, the last only after scrolling down.
   expect(app.texts()).toContain("Test data");
@@ -67,12 +75,23 @@ test("phone: a Home subsection opens and Back returns", async () => {
   expect(app.shows("A-1025 · 2")).toBe(true);
   await app.scroll("id:section-scroll", 600);
   expect(app.shows("A-1028 · 13")).toBe(true);
+  // The list holds fifty rows, so scrolling further down still moves.
+  expect(app.texts().filter((t) => t.includes("·")).length).toBe(50);
+  await app.scroll("id:section-scroll", 4000);
+  expect(app.shows("A-1025 · 50")).toBe(true);
 
   // Back returns to Home with its state kept.
   await app.press("Back");
   await app.waitFor("Data list");
   expect(app.texts()).toContain("5");
   expect(app.shows("A note on this section.")).toBe(false);
+
+  // The tab bar slides back up: its tabs are enabled again.
+  const tabsShown = app
+    .accessibility()!
+    .children.filter((c) => c.role === "tab");
+  expect(tabsShown.length).toBe(4);
+  expect(tabsShown.every((t) => !t.disabled)).toBe(true);
 });
 
 test("phone: choosing a row highlights it", async () => {

@@ -49,6 +49,8 @@ home:
   status_refund: Refunded
   change_1013: The bottom tab highlight covers the icon and label together
   change_1023: Home subsection pages now include a test data list that scrolls up and down
+  change_1024: Subsection pages now use the same floating title bar as Home — it fades out as soon as you scroll up and fades back in only at the top; the bar's bottom hairline is removed, and the test data list now has 50 rows
+  change_1025: The bottom tab bar now slides down out of sight when a Home subsection opens and slides back up when you return to Home
   change_1022: Fixed the system installer not appearing after a phone update finished downloading, and fixed another page showing through at the screen edge when coming back from a subsection page
   change_1021: Update checks now show status and download progress inline in Settings instead of a pop-up, and check/download failures report their real cause
   change_1020: The selected tab's pill is now solid green to match the buttons, with the selected icon and label in the button's dark text colour
